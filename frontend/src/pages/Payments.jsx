@@ -29,6 +29,15 @@ export default function Payments() {
 
   useEffect(() => { if (tenantId) load(); }, [tenantId]);
 
+  function getInvoiceCustomerName(invoice) {
+    return invoice?.customerName || 'Customer unavailable';
+  }
+
+  function getPaymentCustomerName(payment) {
+    return payment.customerName
+      || getInvoiceCustomerName(invoices.find((invoice) => invoice.id === payment.invoiceId));
+  }
+
   async function createPayment(event) {
     event.preventDefault();
     try {
@@ -52,7 +61,7 @@ export default function Payments() {
           <option value="">Posted invoice</option>
           {invoices.map((invoice) => (
             <option value={invoice.id} key={invoice.id}>
-              {invoice.reference || invoice.id} · balance {Number(invoice.balance ?? invoice.total ?? 0).toFixed(2)}
+              {getInvoiceCustomerName(invoice)}{invoice.reference ? ` · ${invoice.reference}` : ''} · balance {Number(invoice.balance ?? invoice.total ?? 0).toFixed(2)}
             </option>
           ))}
         </select>
@@ -70,10 +79,10 @@ export default function Payments() {
       {error && <p className="setup-error">{error}</p>}
       {loading && <p className="customer-loading">Loading payments…</p>}
       <div className="purchase-table">
-        <div className="payment-head"><span>Invoice</span><span>Amount</span><span>Method</span><span>Reference</span><span>Status</span></div>
+        <div className="payment-head"><span>Customer</span><span>Amount</span><span>Method</span><span>Reference</span><span>Status</span></div>
         {payments.map((payment) => (
           <div className="payment-row" key={payment.id}>
-            <strong>{payment.invoiceId}</strong>
+            <strong>{getPaymentCustomerName(payment)}</strong>
             <strong>{Number(payment.amount || 0).toFixed(2)}</strong>
             <span>{payment.method}</span>
             <span>{payment.reference || '—'}</span>

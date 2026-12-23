@@ -12,10 +12,36 @@ const guarded = [authenticate, tenantContext, requireTenantMembership];
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 router.get('/tenants/:tenantId/payments', guarded, requirePermission('billing.view'), asyncHandler(async (req, res) => {
-  const snapshot = await getFirestore()
-    .collection('tenants').doc(req.tenantId).collection('payments')
+  const tenantRef = getFirestore().collection('tenants').doc(req.tenantId);
+  const snapshot = await tenantRef.collection('payments')
     .orderBy('createdAt', 'desc').limit(100).get();
-  res.json({ payments: snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
+  const paymentData = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+  const invoiceIds = [...new Set(paymentData.map((payment) => payment.invoiceId).filter(Boolean))];
+  const invoiceSnapshots = await Promise.all(invoiceIds.map((invoiceId) =>
+    tenantRef.collection('invoices').doc(invoiceId).get()
+  ));
+  const invoicesById = new Map(invoiceIds.map((invoiceId, index) => [invoiceId, invoiceSnapshots[index]]));
+  const customerIds = [...new Set(invoiceSnapshots
+    .filter((invoiceSnapshot) => invoiceSnapshot.exists)
+    .map((invoiceSnapshot) => invoiceSnapshot.data().customerId)
+    .filter(Boolean))];
+  const customerSnapshots = await Promise.all(customerIds.map((customerId) =>
+    tenantRef.collection('customers').doc(customerId).get()
+  ));
+  const customersById = new Map(customerIds.map((customerId, index) => [customerId, customerSnapshots[index]]));
+
+  res.json({
+    payments: paymentData.map((payment) => {
+      const invoiceSnapshot = invoicesById.get(payment.invoiceId);
+      const invoice = invoiceSnapshot?.exists ? invoiceSnapshot.data() : {};
+      const customer = customersById.get(invoice.customerId);
+      return {
+        ...payment,
+        invoiceReference: payment.invoiceReference || invoice.reference || '',
+        customerName: payment.customerName || invoice.customerName || customer?.data()?.name || ''
+      };
+    })
+  });
 }));
 
 router.post('/tenants/:tenantId/payments', guarded, requirePermission('billing.post'), asyncHandler(async (req, res) => {
@@ -55,6 +81,10 @@ router.post('/tenants/:tenantId/payments', guarded, requirePermission('billing.p
       error.code = 'PAYMENT_EXCEEDS_BALANCE';
       throw error;
     }
+    const customerSnapshot = !invoice.customerName && invoice.customerId
+      ? await transaction.get(tenantRef.collection('customers').doc(invoice.customerId))
+      : null;
+    const customerName = invoice.customerName || customerSnapshot?.data()?.name || '';
 
     const journalEntryId = await postJournalEntryInTransaction(transaction, tenantRef, {
       description: `Payment for invoice ${invoice.reference || invoiceId}`,
@@ -81,6 +111,8 @@ router.post('/tenants/:tenantId/payments', guarded, requirePermission('billing.p
     }, { merge: true });
     transaction.set(paymentRef, {
       invoiceId,
+      invoiceReference: invoice.reference || '',
+      customerName,
       amount,
       method,
       reference: typeof body.reference === 'string' ? body.reference.slice(0, 80) : '',
