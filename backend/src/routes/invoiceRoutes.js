@@ -60,16 +60,36 @@ router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.c
   const db = getFirestore();
   const tenantRef = db.collection('tenants').doc(req.tenantId);
   const invoiceRef = tenantRef.collection('invoices').doc();
+  const [customerSnapshot, productSnapshots] = await Promise.all([
+    tenantRef.collection('customers').doc(customerId).get(),
+    Promise.all([...new Set(normalizedItems.map((item) => item.productId))].map((productId) =>
+      tenantRef.collection('products').doc(productId).get()
+    ))
+  ]);
+  if (!customerSnapshot.exists) {
+    return res.status(400).json({ error: { code: 'CUSTOMER_NOT_FOUND', message: 'Customer was not found.' } });
+  }
+  const productIds = [...new Set(normalizedItems.map((item) => item.productId))];
+  const productsById = new Map(productIds.map((productId, index) => [productId, productSnapshots[index]]));
+  if (productSnapshots.some((snapshot) => !snapshot.exists)) {
+    return res.status(400).json({ error: { code: 'PRODUCT_NOT_FOUND', message: 'One or more invoice products were not found.' } });
+  }
+  const invoiceItems = normalizedItems.map((item) => ({
+    ...item,
+    description: item.description || productsById.get(item.productId).data()?.name || 'Product'
+  }));
+  const customerName = customerSnapshot.data()?.name || '';
   const taxSettingsSnapshot = await tenantRef.collection('config').doc('taxSettings').get();
   const taxSettings = taxSettingsSnapshot.exists
     ? taxSettingsSnapshot.data()
     : { mode: 'exclusive', rates: [], defaultRateId: '' };
-  const taxedItems = calculateInvoiceItems(normalizedItems, taxSettings);
+  const taxedItems = calculateInvoiceItems(invoiceItems, taxSettings);
   const subtotal = roundMoney(taxedItems.reduce((sum, item) => sum + item.subtotal, 0));
   const taxTotal = roundMoney(taxedItems.reduce((sum, item) => sum + item.taxAmount, 0));
   const total = roundMoney(taxedItems.reduce((sum, item) => sum + item.total, 0));
   await invoiceRef.set({
     customerId,
+    customerName,
     items: taxedItems,
     subtotal,
     taxTotal,
@@ -87,6 +107,7 @@ router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.c
     invoice: {
       id: invoiceRef.id,
       customerId,
+      customerName,
       items: taxedItems,
       subtotal,
       taxTotal,
@@ -152,13 +173,16 @@ router.post('/tenants/:tenantId/invoices/:invoiceId/post', guarded, requirePermi
       const product = productSnapshot.data();
       const available = Number(stocksById.get(productId).data()?.quantity || 0);
       if (available > 0 && !product.costBasisSet) {
-        const error = new Error(`Set the average cost for product ${product.name || productId} before selling it.`);
+        const productName = typeof product.name === 'string' && product.name.trim() ? product.name.trim() : 'the selected product';
+        const error = new Error(`Set the average cost for ${productName} before selling it.`);
         error.status = 409;
         error.code = 'PRODUCT_COST_BASIS_REQUIRED';
         throw error;
       }
-      if (available < quantitiesByProduct.get(productId)) {
-        const error = new Error(`Insufficient stock for product ${productId}.`);
+      const requestedQuantity = quantitiesByProduct.get(productId);
+      if (available < requestedQuantity) {
+        const productName = typeof product.name === 'string' && product.name.trim() ? product.name.trim() : 'the selected product';
+        const error = new Error(`Insufficient stock for ${productName}: ${available} available, ${requestedQuantity} requested.`);
         error.status = 409;
         error.code = 'INSUFFICIENT_STOCK';
         throw error;

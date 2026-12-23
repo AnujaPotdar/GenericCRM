@@ -109,6 +109,18 @@ export default function Invoices() {
     };
   }
 
+  function getCustomerName(invoice) {
+    return invoice.customerName
+      || customers.find((customer) => customer.id === invoice.customerId)?.name
+      || 'Customer unavailable';
+  }
+
+  function getProductName(item) {
+    return item.description
+      || products.find((product) => product.id === item.productId)?.name
+      || 'Product unavailable';
+  }
+
   return (
     <main className="module-page invoice-page">
       <p className="eyebrow">Sales module</p>
@@ -145,8 +157,8 @@ export default function Invoices() {
         <div className="invoice-head"><span>Reference</span><span>Customer</span><span>Due date</span><span>Items</span><span>Tax</span><span>Total</span><span>Status</span><span>Action</span></div>
         {invoices.map((invoice) => (
           <div className="invoice-row" key={invoice.id}>
-            <strong>{invoice.reference || invoice.id}</strong>
-            <span>{invoice.customerName || invoice.customerId}</span>
+            <strong>{invoice.reference || '—'}</strong>
+            <span>{getCustomerName(invoice)}</span>
             <span>{invoice.dueDate || '—'}</span>
             <span>{invoice.items?.length || 0}</span>
             <span>{Number(invoice.taxTotal || 0).toFixed(2)}</span>
@@ -176,7 +188,7 @@ export default function Invoices() {
               </div>
               <div className="invoice-document-title">
                 <strong>INVOICE</strong>
-                <span>{selectedInvoice.reference || selectedInvoice.id}</span>
+                <span>{selectedInvoice.reference || '—'}</span>
                 <span>{displayDate(selectedInvoice.createdAt)}</span>
                 <span>Due {displayDate(selectedInvoice.dueDate)}</span>
                 <span className="stage">{selectedInvoice.status}</span>
@@ -184,7 +196,7 @@ export default function Invoices() {
             </header>
             <section className="invoice-document-customer">
               <small>Bill to</small>
-              <strong>{selectedInvoice.customerName || customers.find((customer) => customer.id === selectedInvoice.customerId)?.name || selectedInvoice.customerId}</strong>
+              <strong>{getCustomerName(selectedInvoice)}</strong>
             </section>
             <div className="invoice-document-table">
               <div className="invoice-document-line invoice-document-head">
@@ -194,7 +206,7 @@ export default function Invoices() {
                 const values = lineValues(item);
                 return (
                   <div className="invoice-document-line" key={`${item.productId}-${index}`}>
-                    <span>{item.description || products.find((product) => product.id === item.productId)?.name || item.productId}</span>
+                    <span>{getProductName(item)}</span>
                     <span>{Number(item.quantity)}</span>
                     <span>{Number(item.unitPrice || 0).toFixed(2)}</span>
                     <span>{values.taxAmount.toFixed(2)}{item.taxName ? ` · ${item.taxName}` : ''}</span>
