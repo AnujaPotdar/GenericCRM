@@ -12,8 +12,12 @@ test('GET /api/v1/health returns API status', async () => {
 
   try {
     const { port } = server.address();
-    const response = await fetch(`http://127.0.0.1:${port}/api/v1/health`);
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1/health`, {
+      headers: { 'If-None-Match': '*' }
+    });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('etag'), null);
     assert.deepEqual(await response.json(), { status: 'ok', service: 'genericcrm-api' });
   } finally {
     await new Promise((resolve, reject) => {

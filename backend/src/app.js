@@ -32,7 +32,12 @@ export function createApp() {
     .filter(Boolean);
 
   app.disable('x-powered-by');
+  app.disable('etag');
   app.use(helmet());
+  app.use('/api/v1', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
   app.use(cors({
     origin(origin, callback) {
       if (!origin || allowedOrigins.includes(origin)) {
