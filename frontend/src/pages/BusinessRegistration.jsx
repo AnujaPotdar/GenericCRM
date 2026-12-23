@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ThemePalettePicker from '../components/ThemePalettePicker';
 import { api } from '../services/api';
@@ -26,7 +26,8 @@ const modules = [
 ];
 
 export default function BusinessRegistration() {
-  const { user, login } = useAuth();
+  const { user, login, logout } = useAuth();
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
     name: '',
@@ -56,8 +57,6 @@ export default function BusinessRegistration() {
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [reusedAccount, setReusedAccount] = useState(false);
 
   function continueSetup() {
     setError('');
@@ -133,9 +132,13 @@ export default function BusinessRegistration() {
           throw new Error(`Could not verify the existing account: ${loginCause.message}`);
         }
       }
-      setReusedAccount(Boolean(response.data.request?.reusedAccount));
-      setForm((current) => ({ ...current, password: '' }));
-      setSubmitted(true);
+      await logout();
+      navigate('/login', {
+        replace: true,
+        state: {
+          notice: `Your registration for ${registration.businessName} was submitted and is awaiting administrator approval. You can sign in once it is approved.`
+        }
+      });
     } catch (cause) {
       const details = cause.response?.data?.error?.details;
       const dependencyMessage = Array.isArray(details)
@@ -150,25 +153,6 @@ export default function BusinessRegistration() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  if (submitted) {
-    return (
-      <main className="setup-page">
-        <section className="setup-card">
-          <div className="ix-status-icon p2"><i className="fa-solid fa-hourglass-half" aria-hidden="true" /></div>
-          <p className="eyebrow">Registration submitted</p>
-          <h1>We’re reviewing your business</h1>
-          <p>Your registration request for {form.name} is pending administrator approval.</p>
-          <p>{reusedAccount
-            ? 'We confirmed your existing login. It will not have access to this new workspace until the request is approved.'
-            : 'Your new account remains disabled until the request is approved.'}</p>
-          <div className="setup-actions">
-            <Link className="setup-primary" to="/login">Go to sign in</Link>
-          </div>
-        </section>
-      </main>
-    );
   }
 
   return (

@@ -11,6 +11,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState(location.state?.notice || '');
   const [submitting, setSubmitting] = useState(false);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
 
@@ -69,6 +70,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    setNotice('');
     setSubmitting(true);
     try {
       if (mode === 'register') {
@@ -81,7 +83,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
       }
     } catch (cause) {
       setError(cause.code === 'auth/user-disabled'
-        ? 'This account is pending administrator approval or has been rejected.'
+        ? 'This account is not active yet. If you recently registered a business, sign-in will be available after administrator approval. If your request was rejected or you believe this is an error, contact your GenericCRM administrator.'
         : cause.response?.data?.error?.message || cause.message || 'Authentication failed.');
     } finally {
       setSubmitting(false);
@@ -189,6 +191,13 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
             <div className="ix-alert warning" role="alert">
               <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" />
               <span>Firebase web configuration is missing. Add the <code>VITE_FIREBASE_*</code> values to <code>frontend/.env.local</code> before authentication can be used.</span>
+            </div>
+          )}
+
+          {notice && (
+            <div className="ix-alert warning" role="status">
+              <i className="fa-solid fa-circle-info" aria-hidden="true" />
+              <span>{notice}</span>
             </div>
           )}
 

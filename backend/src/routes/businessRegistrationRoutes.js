@@ -138,6 +138,30 @@ router.post('/business-registration-requests', asyncHandler(async (req, res) => 
     throw cause;
   }
 
+  if (reusedAccount) {
+    try {
+      await firebaseAuth.updateUser(user.uid, { disabled: true });
+    } catch (cause) {
+      console.error('Could not disable an existing account after business registration.', {
+        uid: user.uid,
+        code: cause.code || 'UNKNOWN'
+      });
+      const error = new Error('The registration request was saved, but sign-in could not be paused. Contact your GenericCRM administrator.');
+      error.status = 503;
+      error.code = 'REGISTRATION_ACCOUNT_LOCK_FAILED';
+      error.publicMessage = error.message;
+      throw error;
+    }
+    try {
+      await firebaseAuth.revokeRefreshTokens(user.uid);
+    } catch (cause) {
+      console.error('Could not revoke existing sessions after business registration.', {
+        uid: user.uid,
+        code: cause.code || 'UNKNOWN'
+      });
+    }
+  }
+
   return res.status(202).json({
     request: { id: user.uid, status: 'pending', reusedAccount },
     message: reusedAccount
