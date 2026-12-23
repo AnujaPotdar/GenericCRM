@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApp } from '../src/app.js';
+import app, { createApp } from '../src/app.js';
+
+test('default export exposes the Express app for serverless deployment', () => {
+  assert.equal(typeof app, 'function');
+});
 
 test('GET /api/v1/health returns API status', async () => {
   const server = createApp().listen(0);
