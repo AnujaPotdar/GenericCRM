@@ -8,14 +8,12 @@ import { subscriptionPlans } from '../modules/subscriptions.js';
 import { moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
 import { isPlatformAdmin } from '../modules/platformAdmin.js';
+import { businessCategoryCatalog } from '../modules/businessRegistration.js';
 
 const router = Router();
 const guarded = [authenticate, requirePlatformAdmin];
 const tenantIdPattern = /^[a-z0-9][a-z0-9-]{2,127}$/;
-const categories = new Set([
-  'jewellery', 'clothing', 'hotel', 'restaurant', 'grocery',
-  'electronics', 'medical', 'general'
-]);
+const builtInCategoryIds = new Set(businessCategoryCatalog.map(({ id }) => id));
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const hexColorPattern = /^#[0-9a-f]{6}$/i;
 
@@ -62,7 +60,11 @@ router.post('/platform/tenants', guarded, asyncHandler(async (req, res) => {
   if (!emailPattern.test(ownerEmail)) {
     return res.status(400).json({ error: { code: 'INVALID_OWNER_EMAIL', message: 'A valid client owner email is required.' } });
   }
-  if (!categories.has(categoryId)) {
+  let isCustomCategory = false;
+  if (!builtInCategoryIds.has(categoryId) && typeof categoryId === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categoryId)) {
+    isCustomCategory = (await getFirestore().collection('platformBusinessCategories').doc(categoryId).get()).exists;
+  }
+  if (!builtInCategoryIds.has(categoryId) && !isCustomCategory) {
     return res.status(400).json({ error: { code: 'INVALID_CATEGORY', message: 'Business category is invalid.' } });
   }
   if (!Object.prototype.hasOwnProperty.call(subscriptionPlans, planId)) {

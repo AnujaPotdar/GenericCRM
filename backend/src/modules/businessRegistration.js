@@ -1,10 +1,17 @@
 import { moduleCatalog, resolveModuleDependencies } from './catalog.js';
 import { isWorkspaceThemeId } from './workspaceThemes.js';
 
-const categories = new Set([
-  'jewellery', 'clothing', 'hotel', 'restaurant', 'grocery',
-  'electronics', 'medical', 'general'
-]);
+export const businessCategoryCatalog = [
+  { id: 'jewellery', label: 'Jewellery' },
+  { id: 'clothing', label: 'Clothing & Fashion' },
+  { id: 'hotel', label: 'Hotel & Resort' },
+  { id: 'restaurant', label: 'Restaurant & Cafe' },
+  { id: 'grocery', label: 'Grocery' },
+  { id: 'electronics', label: 'Electronics' },
+  { id: 'medical', label: 'Medical' },
+  { id: 'general', label: 'General Business' }
+];
+const builtInCategoryIds = new Set(businessCategoryCatalog.map(({ id }) => id));
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const tenantIdPattern = /^[a-z0-9][a-z0-9-]{2,127}$/;
 const hexColorPattern = /^#[0-9a-f]{6}$/i;
@@ -13,7 +20,7 @@ function trimmedText(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function validateBusinessRegistration(body) {
+export function validateBusinessRegistration(body, allowedCategoryIds = builtInCategoryIds) {
   const input = body && typeof body === 'object' ? body : {};
   const businessName = trimmedText(input.businessName);
   const ownerName = trimmedText(input.ownerName);
@@ -43,7 +50,7 @@ export function validateBusinessRegistration(body) {
   if (password.length < 8 || password.length > 128) {
     return { error: { code: 'INVALID_PASSWORD', message: 'Password must contain 8-128 characters.' } };
   }
-  if (!categories.has(categoryId)) {
+  if (!allowedCategoryIds.has(categoryId)) {
     return { error: { code: 'INVALID_CATEGORY', message: 'Choose a supported business category.' } };
   }
   if (!/^[A-Z]{3}$/.test(currency)) {

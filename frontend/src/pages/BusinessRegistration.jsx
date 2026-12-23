@@ -1,19 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ThemePalettePicker from '../components/ThemePalettePicker';
 import { api } from '../services/api';
-
-const categories = [
-  ['jewellery', 'Jewellery'],
-  ['clothing', 'Clothing & Fashion'],
-  ['hotel', 'Hotel & Resort'],
-  ['restaurant', 'Restaurant & Cafe'],
-  ['grocery', 'Grocery'],
-  ['electronics', 'Electronics'],
-  ['medical', 'Medical'],
-  ['general', 'General Business']
-];
 
 const modules = [
   ['customers', 'Customers'],
@@ -29,6 +18,8 @@ export default function BusinessRegistration() {
   const { user, login, logout } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [form, setForm] = useState({
     name: '',
     workspaceId: '',
@@ -57,6 +48,21 @@ export default function BusinessRegistration() {
   });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/business-categories', { skipAuth: true })
+      .then(({ data }) => {
+        if (active) setCategories(data.categories || []);
+      })
+      .catch((cause) => {
+        if (active) setError(cause.response?.data?.error?.message || 'Could not load business categories.');
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   function continueSetup() {
     setError('');
@@ -189,9 +195,19 @@ export default function BusinessRegistration() {
           <div className="setup-step">
             <h2>Choose a business category</h2>
             <p>Set defaults and enable workflows relevant to your industry.</p>
+            {categoriesLoading && <p>Loading business categories…</p>}
+            {!categoriesLoading && categories.length === 0 && <p>No business categories are currently available.</p>}
             <div className="category-grid">
-              {categories.map(([id, label]) => (
-                <button type="button" className={categoryId === id ? 'category-card selected' : 'category-card'} onClick={() => setCategoryId(id)} key={id}>{label}</button>
+              {categories.map((category) => (
+                <button
+                  type="button"
+                  className={categoryId === category.id ? 'category-card selected' : 'category-card'}
+                  onClick={() => setCategoryId(category.id)}
+                  key={category.id}
+                  disabled={categoriesLoading}
+                >
+                  {category.label}
+                </button>
               ))}
             </div>
           </div>
@@ -241,7 +257,7 @@ export default function BusinessRegistration() {
               <div><span>Phone</span><strong>{form.phone || 'Not provided'}</strong></div>
               <div><span>Address</span><strong>{form.address || 'Not provided'}</strong></div>
               <div><span>Currency</span><strong>{form.currency}</strong></div>
-              <div><span>Category</span><strong>{categories.find(([id]) => id === categoryId)?.[1] || 'Not selected'}</strong></div>
+              <div><span>Category</span><strong>{categories.find((category) => category.id === categoryId)?.label || 'Not selected'}</strong></div>
               <div><span>Modules</span><strong>{modules.filter(([id]) => enabledModules[id]).map(([, label]) => label).join(', ') || 'None selected'}</strong></div>
               <div><span>Theme</span><strong>{branding.themeId}</strong></div>
               <div><span>Primary color</span><strong>{branding.primaryColor}</strong></div>

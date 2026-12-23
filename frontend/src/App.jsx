@@ -78,12 +78,8 @@ function WorkspaceRedirect({ destination }) {
 
 function RequireAuth() {
   const { user, isConfigured } = useAuth();
-  const location = useLocation();
   if (!isConfigured || !user) {
-    const loginPath = location.pathname.startsWith('/platform/admin') || location.pathname === '/admin/dashboard'
-      ? '/admin/login'
-      : '/login';
-    return <Navigate to={loginPath} replace />;
+    return <Navigate to="/login" replace />;
   }
   return <Outlet />;
 }
@@ -108,7 +104,7 @@ function RequirePlatformAdmin() {
   }, []);
 
   if (checking) return <main className="auth-page">Checking administrator access…</main>;
-  if (!authorized) return <Navigate to="/admin/login" replace />;
+  if (!authorized) return <Navigate to="/login" replace />;
   return <Outlet />;
 }
 
@@ -1286,7 +1282,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<AuthPage mode="login" />} />
-      <Route path="/admin/login" element={<AuthPage mode="login" adminOnly />} />
+      <Route path="/admin/login" element={<Navigate to="/login" replace />} />
       <Route path="/register" element={<RegistrationRoute />} />
       <Route path="/register-business" element={<BusinessRegistration />} />
       <Route path="/features-pricing" element={<FeaturesPricing />} />

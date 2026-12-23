@@ -4,7 +4,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePlatformAdmin } from '../middleware/requirePlatformAdmin.js';
 import { getFirestore, initializeFirebase, serverTimestamp } from '../config/firebase.js';
-import { buildRegistrationRecord, validateBusinessRegistration } from '../modules/businessRegistration.js';
+import { businessCategoryCatalog, buildRegistrationRecord, validateBusinessRegistration } from '../modules/businessRegistration.js';
 import { moduleCatalog } from '../modules/catalog.js';
 import { isPlatformAdmin } from '../modules/platformAdmin.js';
 
@@ -23,8 +23,61 @@ function throwRequestError(status, code, message) {
   throw error;
 }
 
+router.get('/business-categories', asyncHandler(async (req, res) => {
+  const snapshot = await getFirestore().collection('platformBusinessCategories').get();
+  const customCategories = snapshot.docs
+    .map((doc) => ({ id: doc.id, label: doc.data().label, custom: true }))
+    .sort((left, right) => left.label.localeCompare(right.label));
+  res.json({
+    categories: [
+      ...businessCategoryCatalog.map((category) => ({ ...category, custom: false })),
+      ...customCategories
+    ]
+  });
+}));
+
+router.post('/platform/business-categories', adminGuard, asyncHandler(async (req, res) => {
+  const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+  if (label.length < 2 || label.length > 80) {
+    return res.status(400).json({ error: { code: 'INVALID_CATEGORY_LABEL', message: 'Category name must contain 2-80 characters.' } });
+  }
+  if (businessCategoryCatalog.some((category) => category.label.toLowerCase() === label.toLowerCase())) {
+    return res.status(409).json({ error: { code: 'CATEGORY_EXISTS', message: 'This business category already exists.' } });
+  }
+
+  const categoryId = label.toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categoryId) || categoryId.length > 64) {
+    return res.status(400).json({ error: { code: 'INVALID_CATEGORY_LABEL', message: 'Category name must contain letters or numbers.' } });
+  }
+
+  const category = {
+    id: categoryId,
+    label,
+    custom: true,
+    createdAt: serverTimestamp(),
+    createdBy: req.auth.uid
+  };
+  try {
+    await getFirestore().collection('platformBusinessCategories').doc(categoryId).create(category);
+  } catch (cause) {
+    if (cause.code === 6 || cause.code === 'already-exists') {
+      return res.status(409).json({ error: { code: 'CATEGORY_EXISTS', message: 'A category with this name already exists.' } });
+    }
+    throw cause;
+  }
+  res.status(201).json({ category: { id: categoryId, label, custom: true } });
+}));
+
 router.post('/business-registration-requests', asyncHandler(async (req, res) => {
-  const validation = validateBusinessRegistration(req.body);
+  const customCategories = await getFirestore().collection('platformBusinessCategories').get();
+  const allowedCategoryIds = new Set([
+    ...businessCategoryCatalog.map(({ id }) => id),
+    ...customCategories.docs.map((doc) => doc.id)
+  ]);
+  const validation = validateBusinessRegistration(req.body, allowedCategoryIds);
   if (validation.error) {
     return res.status(400).json({ error: validation.error });
   }

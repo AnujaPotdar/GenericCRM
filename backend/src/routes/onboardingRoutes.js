@@ -5,14 +5,11 @@ import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
+import { businessCategoryCatalog } from '../modules/businessRegistration.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
-
-const categoryIds = new Set([
-  'jewellery', 'clothing', 'hotel', 'restaurant', 'grocery',
-  'electronics', 'medical', 'general'
-]);
+const builtInCategoryIds = new Set(businessCategoryCatalog.map(({ id }) => id));
 
 function validateHexColor(value) {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
@@ -60,7 +57,11 @@ router.put('/tenants/:tenantId/profile', guarded, asyncHandler(async (req, res) 
 
 router.put('/tenants/:tenantId/category', guarded, asyncHandler(async (req, res) => {
   const categoryId = req.body?.categoryId;
-  if (!categoryIds.has(categoryId)) {
+  let isCustomCategory = false;
+  if (!builtInCategoryIds.has(categoryId) && typeof categoryId === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categoryId)) {
+    isCustomCategory = (await getFirestore().collection('platformBusinessCategories').doc(categoryId).get()).exists;
+  }
+  if (!builtInCategoryIds.has(categoryId) && !isCustomCategory) {
     return res.status(400).json({ error: { code: 'INVALID_CATEGORY', message: 'Category is not supported.' } });
   }
 

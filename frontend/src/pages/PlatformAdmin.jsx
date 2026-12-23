@@ -5,17 +5,6 @@ import { useAuth } from '../auth/AuthContext';
 import ThemePalettePicker from '../components/ThemePalettePicker';
 import { getWorkspaceTheme, getWorkspaceThemeStyle } from '../components/workspaceThemes';
 
-const categories = [
-  ['jewellery', 'Jewellery'],
-  ['clothing', 'Clothing & Fashion'],
-  ['hotel', 'Hotel & Resort'],
-  ['restaurant', 'Restaurant & Cafe'],
-  ['grocery', 'Grocery'],
-  ['electronics', 'Electronics'],
-  ['medical', 'Medical'],
-  ['general', 'General Business']
-];
-
 const moduleOptions = [
   ['customers', 'Customers'],
   ['deals', 'Deals'],
@@ -65,7 +54,8 @@ const sectionHeadings = {
   workspaces: { title: 'Platform overview', description: 'Manage client workspaces, owners, and subscription status.' },
   requests: { title: 'Business registration requests', description: 'Review submitted business details and approve or reject pending requests.' },
   provision: { title: 'Create a workspace', description: 'Configure a client workspace and send its owner an invitation.' },
-  plans: { title: 'Subscription plans', description: 'Review the plans available to client workspaces.' }
+  plans: { title: 'Subscription plans', description: 'Review the plans available to client workspaces.' },
+  categories: { title: 'Business categories', description: 'Manage categories available during business registration.' }
 };
 
 export default function PlatformAdmin() {
@@ -77,6 +67,7 @@ export default function PlatformAdmin() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('nexus_theme') || 'indigo');
   const [tenants, setTenants] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [registrationRequests, setRegistrationRequests] = useState([]);
   const [registrationStats, setRegistrationStats] = useState({
     totalBusinesses: 0,
@@ -85,6 +76,7 @@ export default function PlatformAdmin() {
     rejectedRequests: 0
   });
   const [plans, setPlans] = useState([]);
+  const [categoryName, setCategoryName] = useState('');
   const [form, setForm] = useState(initialForm);
   const [selectedModules, setSelectedModules] = useState(['customers', 'tasks', 'inventory', 'billing', 'reports']);
   const [branding, setBranding] = useState(initialBranding);
@@ -108,10 +100,11 @@ export default function PlatformAdmin() {
   async function load() {
     setError('');
     try {
-      const [tenantsResponse, plansResponse, requestsResponse] = await Promise.all([
+      const [tenantsResponse, plansResponse, requestsResponse, categoriesResponse] = await Promise.all([
         api.get('/platform/tenants'),
         api.get('/platform/subscriptions'),
-        api.get('/platform/registration-requests')
+        api.get('/platform/registration-requests'),
+        api.get('/business-categories')
       ]);
       const requests = requestsResponse.data.requests || [];
       const requestByTenantId = new Map(
@@ -122,6 +115,7 @@ export default function PlatformAdmin() {
         ownerName: tenant.ownerName || requestByTenantId.get(tenant.id)?.ownerName || ''
       })));
       setPlans(plansResponse.data.plans || []);
+      setCategories(categoriesResponse.data.categories || []);
       setRegistrationRequests(requests);
       setRegistrationStats(requestsResponse.data.stats || registrationStats);
     } catch (cause) {
@@ -171,6 +165,23 @@ export default function PlatformAdmin() {
         ? ` Required modules: ${details.map(({ moduleId, dependency }) => `${moduleId} needs ${dependency}`).join('; ')}.`
         : '';
       setError(`${cause.response?.data?.error?.message || cause.message}${dependencyMessage}`);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function addBusinessCategory(event) {
+    event.preventDefault();
+    setError('');
+    setSuccess('');
+    setSubmitting(true);
+    try {
+      const { data } = await api.post('/platform/business-categories', { label: categoryName.trim() });
+      setCategoryName('');
+      await load();
+      setSuccess(`Added “${data.category.label}”. It is now available in business registration.`);
+    } catch (cause) {
+      setError(cause.response?.data?.error?.message || cause.message);
     } finally {
       setSubmitting(false);
     }
@@ -254,6 +265,7 @@ export default function PlatformAdmin() {
     ['requests', 'fa-solid fa-inbox', 'Registration Requests'],
     ['provision', 'fa-solid fa-circle-plus', 'Provision New'],
     ['plans', 'fa-solid fa-layer-group', 'Plans'],
+    ['categories', 'fa-solid fa-tags', 'Business Categories'],
   ];
 
   return (
@@ -444,7 +456,7 @@ export default function PlatformAdmin() {
               <div className="registration-request-list">
                 {registrationRequests.map((request) => {
                   const expanded = expandedRequestId === request.id;
-                  const categoryLabel = categories.find(([id]) => id === request.categoryId)?.[1] || request.categoryId;
+                  const categoryLabel = categories.find((category) => category.id === request.categoryId)?.label || request.categoryId;
                   const moduleLabels = (request.moduleIds || []).map((id) => moduleOptions.find(([moduleId]) => moduleId === id)?.[1] || id);
                   const submitted = request.submittedAt
                     ? new Date(request.submittedAt).toLocaleString()
@@ -569,7 +581,7 @@ export default function PlatformAdmin() {
                 <label>Client owner email<input required type="email" value={form.ownerEmail} onChange={(event) => setForm({ ...form, ownerEmail: event.target.value })} /></label>
                 <label>Business category
                   <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
-                    {categories.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
+                    {categories.map((category) => <option value={category.id} key={category.id}>{category.label}</option>)}
                   </select>
                 </label>
                 <label>Plan
@@ -644,6 +656,47 @@ export default function PlatformAdmin() {
                   </p>
                 </article>
               ))}
+            </section>
+          )}
+
+          {section === 'categories' && (
+            <section className="intelly-card">
+              <div className="intelly-card-head">
+                <div>
+                  <h2>Business categories</h2>
+                  <p>Add a category that business owners can select when registering.</p>
+                </div>
+              </div>
+              <form onSubmit={addBusinessCategory} style={{ display: 'flex', gap: 12, margin: '0 22px 22px', maxWidth: 620 }}>
+                <input
+                  required
+                  minLength="2"
+                  maxLength="80"
+                  aria-label="New business category name"
+                  placeholder="e.g. Home & Garden"
+                  value={categoryName}
+                  onChange={(event) => setCategoryName(event.target.value)}
+                />
+                <button type="submit" className="pill-action-ink" disabled={submitting}>
+                  {submitting ? 'Adding…' : 'Add category'}
+                </button>
+              </form>
+              <div className="registration-request-list">
+                {categories.map((category) => (
+                  <article className="registration-request" key={category.id}>
+                    <div className="registration-request-head">
+                      <div>
+                        <strong>{category.label}</strong>
+                        <span>{category.id}</span>
+                      </div>
+                      <span className={`ix-pill ${category.custom ? 'pending' : 'active'}`}>
+                        {category.custom ? 'Custom' : 'Built-in'}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+                {!loading && categories.length === 0 && <p className="admin-empty">No business categories are available.</p>}
+              </div>
             </section>
           )}
 

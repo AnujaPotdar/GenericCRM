@@ -8,19 +8,9 @@ import {
   updateModule,
   updateProfile
 } from '../services/tenantApi';
+import { api } from '../services/api';
 import ThemePalettePicker from '../components/ThemePalettePicker';
 import { cacheWorkspaceBranding } from '../components/workspaceThemes';
-
-const categories = [
-  ['jewellery', 'Jewellery'],
-  ['clothing', 'Clothing & Fashion'],
-  ['hotel', 'Hotel & Resort'],
-  ['restaurant', 'Restaurant & Cafe'],
-  ['grocery', 'Grocery'],
-  ['electronics', 'Electronics'],
-  ['medical', 'Medical'],
-  ['general', 'General Business']
-];
 
 const modules = [
   ['customers', 'Customers'],
@@ -39,6 +29,8 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [isExistingWorkspace, setIsExistingWorkspace] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState({ name: '', phone: '', email: '', address: '', timezone: 'UTC', currency: 'USD' });
   const [categoryId, setCategoryId] = useState('');
@@ -70,8 +62,27 @@ export default function Onboarding() {
       .finally(() => setLoading(false));
   }, [tenantId]);
 
+  useEffect(() => {
+    let active = true;
+    api.get('/business-categories')
+      .then(({ data }) => {
+        if (active) setCategories(data.categories || []);
+      })
+      .catch((cause) => {
+        if (active) setError(cause.response?.data?.error?.message || 'Could not load business categories.');
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   async function saveAndContinue() {
     setError('');
+    if (step === 1 && !categoryId) {
+      setError('Choose a business category to continue.');
+      return;
+    }
     try {
       if (step === 0) await updateProfile(tenantId, profile);
       if (step === 1) await updateCategory(tenantId, categoryId);
@@ -129,9 +140,19 @@ export default function Onboarding() {
           <div className="setup-step">
             <h1>Choose a business category</h1>
             <p>This provides sensible defaults and enables relevant extensions.</p>
+            {categoriesLoading && <p>Loading business categories…</p>}
+            {!categoriesLoading && categories.length === 0 && <p>No business categories are currently available.</p>}
             <div className="category-grid">
-              {categories.map(([id, label]) => (
-                <button className={categoryId === id ? 'category-card selected' : 'category-card'} onClick={() => setCategoryId(id)} key={id}>{label}</button>
+              {categories.map((category) => (
+                <button
+                  type="button"
+                  className={categoryId === category.id ? 'category-card selected' : 'category-card'}
+                  onClick={() => setCategoryId(category.id)}
+                  key={category.id}
+                  disabled={categoriesLoading}
+                >
+                  {category.label}
+                </button>
               ))}
             </div>
           </div>
@@ -173,7 +194,7 @@ export default function Onboarding() {
             <p>Review the configuration, then complete setup for this tenant.</p>
             <div className="review-list">
               <div><span>Business</span><strong>{profile.name}</strong></div>
-              <div><span>Category</span><strong>{categories.find(([id]) => id === categoryId)?.[1] || 'Not selected'}</strong></div>
+              <div><span>Category</span><strong>{categories.find((category) => category.id === categoryId)?.label || 'Not selected'}</strong></div>
               <div><span>Enabled modules</span><strong>{modules.filter(([id]) => enabledModules[id]).map(([, label]) => label).join(', ')}</strong></div>
             </div>
           </div>

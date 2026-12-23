@@ -159,7 +159,7 @@ export default function LandingPage() {
       <footer className="ix-public-footer">
         <span>GenericCRM · Business management, organized.</span>
         <span>
-          <Link to="/login">Sign in</Link> · <Link to="/admin/login">Admin sign in</Link>
+          <Link to="/login">Sign in</Link>
         </span>
       </footer>
     </main>

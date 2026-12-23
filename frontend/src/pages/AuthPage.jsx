@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { getCurrentUser } from '../services/tenantApi';
 
-export default function AuthPage({ mode = 'login', adminOnly = false }) {
-  const { user, loading, isConfigured, login, register, logout } = useAuth();
+export default function AuthPage({ mode = 'login' }) {
+  const { user, loading, isConfigured, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -13,44 +12,11 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.notice || '');
   const [submitting, setSubmitting] = useState(false);
-  const [checkingAdmin, setCheckingAdmin] = useState(false);
 
-  useEffect(() => {
-    if (!adminOnly || !user) return undefined;
-    let active = true;
-    setCheckingAdmin(true);
-    async function verifyAdministrator() {
-      async function signOutUnauthorized(message) {
-        if (active) setError(message);
-        try {
-          await logout();
-        } catch (cause) {
-          if (active) setError(`${message} Sign out failed: ${cause.message}`);
-        }
-      }
-
-      try {
-        const profile = await getCurrentUser();
-        if (!active) return;
-        if (profile.platformAdmin) {
-          navigate('/platform/admin', { replace: true });
-          return;
-        }
-        await signOutUnauthorized('This account does not have platform administrator access.');
-      } catch (cause) {
-        await signOutUnauthorized(cause.response?.data?.error?.message || cause.message || 'Could not verify administrator access.');
-      } finally {
-        if (active) setCheckingAdmin(false);
-      }
-    }
-    verifyAdministrator();
-    return () => { active = false; };
-  }, [adminOnly, user?.uid, navigate, logout]);
-
-  if (loading || (adminOnly && user && checkingAdmin)) {
+  if (loading) {
     return (
       <main className="ix-auth-page">
-        <div className="ix-status-card"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> {adminOnly ? 'Verifying administrator access…' : 'Loading…'}</div>
+        <div className="ix-status-card"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Loading…</div>
       </main>
     );
   }
@@ -63,7 +29,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
   if (mode === 'register' && !invitationRegistration) {
     return <Navigate to="/register-business" replace />;
   }
-  if (user && !adminOnly) {
+  if (user) {
     return <Navigate to={safeFrom} replace />;
   }
 
@@ -78,7 +44,6 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
         navigate(safeFrom);
       } else {
         await login(email, password);
-        if (adminOnly) return;
         navigate(safeFrom);
       }
     } catch (cause) {
@@ -91,7 +56,6 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
   }
 
   const isRegister = mode === 'register';
-  const loginPage = !adminOnly && !isRegister;
   const brandedLoginPage = !isRegister;
 
   return (
@@ -111,7 +75,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
             <p>{brandedLoginPage
               ? 'Track customers, sales, inventory, and billing in real time.'
               : 'Customers, sales, inventory, and daily operations—together in one clear workspace.'}</p>
-            {!loginPage && !adminOnly && (
+            {isRegister && (
               <Link className="ix-auth-welcome-action" to="/register-business">
                 Create a workspace <i className="fa-solid fa-arrow-right" aria-hidden="true" />
               </Link>
@@ -168,21 +132,17 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
               <Link className="ix-login-back" to="/"><i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to website</Link>
             </div>
           )}
-          {adminOnly ? (
-            <p className="ix-admin-login-label"><i className="fa-solid fa-shield-halved" aria-hidden="true" /> Platform administrator</p>
-          ) : !isRegister && (
+          {!isRegister && (
             <div className="ix-mode-tabs" role="tablist" aria-label="Authentication mode">
               <button type="button" role="tab" aria-selected="true" className="ix-mode-tab active">Sign in</button>
               <button type="button" role="tab" aria-selected="false" className="ix-mode-tab" onClick={() => navigate('/register-business')}>Register Business</button>
             </div>
           )}
 
-          <p className="eyebrow">{adminOnly ? 'SECURE ADMIN ACCESS' : 'YOUR BUSINESS WORKSPACE'}</p>
-          <h1>{adminOnly ? 'Administrator sign in' : isRegister ? 'Create your account' : 'Welcome back'}</h1>
+          <p className="eyebrow">{isRegister ? 'INVITATION ACCESS' : 'YOUR BUSINESS WORKSPACE'}</p>
+          <h1>{isRegister ? 'Create your account' : 'Welcome back'}</h1>
           <p className="ix-auth-sub">
-            {adminOnly
-              ? 'Sign in with your authorized administrator account.'
-              : isRegister
+            {isRegister
               ? 'Create your account to accept a client workspace invitation.'
               : 'Log in to access your business workspace.'}
           </p>
@@ -246,7 +206,7 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
             )}
 
             <button className="ix-btn ix-btn-ink ix-btn-full" type="submit" disabled={!isConfigured || submitting}>
-              {submitting ? 'Please wait…' : isRegister ? 'Create account' : adminOnly ? 'Sign in as administrator' : loginPage ? 'Sign In' : 'Sign in to workspace'}
+              {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign In'}
               {!submitting && <i className="fa-solid fa-arrow-right" aria-hidden="true" />}
             </button>
           </form>
@@ -259,11 +219,9 @@ export default function AuthPage({ mode = 'login', adminOnly = false }) {
 
           <div className="ix-auth-footer">
             {!brandedLoginPage && <Link to="/"><i className="fa-solid fa-arrow-left" aria-hidden="true" /> Back to home</Link>}
-            {adminOnly
-              ? <Link className="ix-link-btn" to="/login">Business user sign in</Link>
-              : isRegister
-                ? <Link className="ix-link-btn" to="/login" state={location.state}>Already have an account? Sign in</Link>
-                : <Link className="ix-link-btn" to="/register-business">Don't have an account? Register Business</Link>}
+            {isRegister
+              ? <Link className="ix-link-btn" to="/login" state={location.state}>Already have an account? Sign in</Link>
+              : <Link className="ix-link-btn" to="/register-business">Don't have an account? Register Business</Link>}
           </div>
         </section>
       </div>

@@ -31,6 +31,15 @@ test('business registration normalizes account and contact fields', () => {
   assert.equal(result.value.currency, 'USD');
 });
 
+test('business registration accepts administrator-defined categories', () => {
+  const result = validateBusinessRegistration({
+    ...validRegistration,
+    categoryId: 'home-and-garden'
+  }, new Set(['general', 'home-and-garden']));
+  assert.equal(result.error, undefined);
+  assert.equal(result.value.categoryId, 'home-and-garden');
+});
+
 test('business registration rejects invalid module dependencies', () => {
   const result = validateBusinessRegistration({
     ...validRegistration,
