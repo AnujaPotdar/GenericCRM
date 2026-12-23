@@ -1,0 +1,72 @@
+export const permissionCatalog = Object.freeze({
+  'dashboard.view': 'View dashboard',
+  'customers.view': 'View customers',
+  'customers.manage': 'Manage customers',
+  'deals.view': 'View deals',
+  'deals.manage': 'Manage deals',
+  'tasks.view': 'View tasks',
+  'tasks.manage': 'Manage tasks',
+  'suppliers.view': 'View suppliers',
+  'suppliers.manage': 'Manage suppliers',
+  'inventory.view': 'View inventory',
+  'inventory.manage': 'Manage inventory',
+  'billing.view': 'View invoices',
+  'billing.create': 'Create invoices',
+  'billing.post': 'Post invoices',
+  'purchases.view': 'View purchases',
+  'purchases.manage': 'Manage purchases',
+  'accounts.view': 'View accounts',
+  'accounts.post': 'Post accounts',
+  'reports.view': 'View reports',
+  'reports.export': 'Export reports',
+  'restaurant.view': 'View restaurant orders',
+  'restaurant.manage': 'Manage restaurant orders',
+  'users.view': 'View users',
+  'users.invite': 'Invite users',
+  'users.manage': 'Manage users',
+  'roles.manage': 'Manage roles'
+});
+
+export const builtInRoles = Object.freeze({
+  owner: {
+    id: 'owner',
+    name: 'Owner',
+    permissions: Object.keys(permissionCatalog)
+  },
+  admin: {
+    id: 'admin',
+    name: 'Administrator',
+    permissions: Object.keys(permissionCatalog).filter((permission) => permission !== 'roles.manage')
+  },
+  manager: {
+    id: 'manager',
+    name: 'Manager',
+    permissions: [
+      'dashboard.view', 'customers.view', 'customers.manage',
+      'deals.view', 'deals.manage', 'tasks.view', 'tasks.manage',
+      'suppliers.view', 'suppliers.manage',
+      'inventory.view', 'inventory.manage', 'billing.view', 'billing.create',
+      'purchases.view', 'purchases.manage', 'accounts.view', 'reports.view',
+      'reports.export', 'restaurant.view', 'restaurant.manage', 'users.view'
+    ]
+  },
+  employee: {
+    id: 'employee',
+    name: 'Employee',
+    permissions: [
+      'dashboard.view', 'customers.view', 'deals.view', 'tasks.view', 'inventory.view',
+      'suppliers.view',
+      'billing.view', 'purchases.view', 'accounts.view', 'reports.view',
+      'restaurant.view', 'restaurant.manage'
+    ]
+  }
+});
+
+export function resolvePermissions(roleIds, customRoles = {}) {
+  const permissions = new Set();
+  for (const roleId of roleIds || []) {
+    const role = builtInRoles[roleId] || customRoles[roleId];
+    for (const permission of role?.permissions || []) permissions.add(permission);
+  }
+  return [...permissions];
+}
