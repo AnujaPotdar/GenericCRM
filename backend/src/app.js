@@ -30,6 +30,15 @@ export function createApp() {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
+  const isLocalDevelopmentOrigin = (origin) => {
+    if (process.env.NODE_ENV === 'production') return false;
+    try {
+      const url = new URL(origin);
+      return url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    } catch {
+      return false;
+    }
+  };
 
   app.disable('x-powered-by');
   app.disable('etag');
@@ -40,7 +49,7 @@ export function createApp() {
   });
   app.use(cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || isLocalDevelopmentOrigin(origin)) {
         callback(null, true);
         return;
       }

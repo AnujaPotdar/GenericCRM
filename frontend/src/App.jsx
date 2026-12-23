@@ -87,24 +87,46 @@ function RequireAuth() {
 function RequirePlatformAdmin() {
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
+  const [verificationError, setVerificationError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
     getCurrentUser()
       .then((profile) => {
-        if (active) setAuthorized(Boolean(profile.platformAdmin));
+        if (active) {
+          setAuthorized(Boolean(profile.platformAdmin));
+          setVerificationError('');
+        }
       })
-      .catch(() => {
-        if (active) setAuthorized(false);
+      .catch((cause) => {
+        if (active) {
+          setAuthorized(false);
+          setVerificationError(cause.response?.data?.error?.message || cause.message || 'Could not verify administrator access.');
+        }
       })
       .finally(() => {
         if (active) setChecking(false);
       });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
   if (checking) return <main className="auth-page">Checking administrator access…</main>;
-  if (!authorized) return <Navigate to="/login" replace />;
+  if (verificationError) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card">
+          <h1>Could not verify administrator access</h1>
+          <p className="setup-error" role="alert">{verificationError}</p>
+          <button type="button" onClick={() => {
+            setChecking(true);
+            setAttempt((value) => value + 1);
+          }}>Try again</button>
+        </section>
+      </main>
+    );
+  }
+  if (!authorized) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
