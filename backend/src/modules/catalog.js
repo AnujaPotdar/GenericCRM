@@ -127,3 +127,9 @@ export function resolveModuleDependencies(moduleIds) {
 
   return missing;
 }
+
+export function getIncompatibleIndustryModules(moduleIds, categoryId) {
+  return moduleIds.filter((moduleId) => (
+    moduleCatalog[moduleId]?.category === 'industry' && moduleId !== categoryId
+  ));
+}

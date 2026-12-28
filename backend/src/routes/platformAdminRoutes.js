@@ -5,7 +5,7 @@ import { requirePlatformAdmin } from '../middleware/requirePlatformAdmin.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, initializeFirebase, serverTimestamp } from '../config/firebase.js';
 import { subscriptionPlans } from '../modules/subscriptions.js';
-import { moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
+import { getIncompatibleIndustryModules, moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
 import { isPlatformAdmin } from '../modules/platformAdmin.js';
 import { businessCategoryCatalog } from '../modules/businessRegistration.js';
@@ -74,6 +74,16 @@ router.post('/platform/tenants', guarded, asyncHandler(async (req, res) => {
     typeof moduleId !== 'string' || !Object.prototype.hasOwnProperty.call(moduleCatalog, moduleId)
   ))) {
     return res.status(400).json({ error: { code: 'INVALID_MODULES', message: 'One or more selected modules are invalid.' } });
+  }
+  const incompatibleModules = getIncompatibleIndustryModules(moduleIds, categoryId);
+  if (incompatibleModules.length) {
+    return res.status(400).json({
+      error: {
+        code: 'MODULE_CATEGORY_MISMATCH',
+        message: 'Industry modules must match the selected business category.',
+        details: incompatibleModules
+      }
+    });
   }
 
   const enabledModules = new Set(['dashboard', ...moduleIds]);

@@ -1,4 +1,4 @@
-import { moduleCatalog, resolveModuleDependencies } from './catalog.js';
+import { getIncompatibleIndustryModules, moduleCatalog, resolveModuleDependencies } from './catalog.js';
 import { isWorkspaceThemeId } from './workspaceThemes.js';
 
 export const businessCategoryCatalog = [
@@ -63,6 +63,16 @@ export function validateBusinessRegistration(body, allowedCategoryIds = builtInC
     typeof moduleId !== 'string' || !Object.prototype.hasOwnProperty.call(moduleCatalog, moduleId)
   ))) {
     return { error: { code: 'INVALID_MODULES', message: 'One or more selected modules are invalid.' } };
+  }
+  const incompatibleModules = getIncompatibleIndustryModules(moduleIds, categoryId);
+  if (incompatibleModules.length) {
+    return {
+      error: {
+        code: 'MODULE_CATEGORY_MISMATCH',
+        message: 'Industry modules must match the selected business category.',
+        details: incompatibleModules
+      }
+    };
   }
   const enabledModules = new Set(['dashboard', ...moduleIds]);
   const missingDependencies = resolveModuleDependencies([...enabledModules]);

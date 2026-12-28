@@ -48,6 +48,16 @@ test('business registration rejects invalid module dependencies', () => {
   assert.equal(result.error.code, 'MODULE_DEPENDENCIES_REQUIRED');
 });
 
+test('business registration rejects an industry module for a different category', () => {
+  const result = validateBusinessRegistration({
+    ...validRegistration,
+    categoryId: 'clothing',
+    moduleIds: ['customers', 'inventory', 'billing', 'hotel']
+  });
+  assert.equal(result.error.code, 'MODULE_CATEGORY_MISMATCH');
+  assert.deepEqual(result.error.details, ['hotel']);
+});
+
 test('business registration rejects oversized fields rather than truncating them', () => {
   const result = validateBusinessRegistration({
     ...validRegistration,

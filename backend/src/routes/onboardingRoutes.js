@@ -6,6 +6,7 @@ import { requireTenantOwner } from '../middleware/requireTenantOwner.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
+import { getIncompatibleIndustryModules, moduleCatalog } from '../modules/catalog.js';
 import { businessCategoryCatalog } from '../modules/businessRegistration.js';
 
 const router = Router();
@@ -111,6 +112,20 @@ router.put('/tenants/:tenantId/modules/:moduleId', [...guarded, requireTenantOwn
   }
 
   const enabled = req.body?.enabled === true;
+  if (!moduleCatalog[moduleId]) {
+    return res.status(404).json({ error: { code: 'MODULE_NOT_FOUND', message: 'Module is not in the platform catalog.' } });
+  }
+  if (enabled) {
+    const tenantSnapshot = await getFirestore().collection('platformTenants').doc(req.tenantId).get();
+    if (getIncompatibleIndustryModules([moduleId], tenantSnapshot.data()?.categoryId).length) {
+      return res.status(409).json({
+        error: {
+          code: 'MODULE_CATEGORY_MISMATCH',
+          message: 'This industry module does not match the workspace business category.'
+        }
+      });
+    }
+  }
   const module = {
     enabled,
     configuration: req.body?.configuration && typeof req.body.configuration === 'object' ? req.body.configuration : {},

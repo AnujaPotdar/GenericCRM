@@ -22,6 +22,7 @@ const moduleOptions = [
   ['grocery', 'Grocery workflows'],
   ['electronics', 'Electronics workflows']
 ];
+const industryModuleIds = new Set(['jewellery', 'clothing', 'hotel', 'restaurant', 'grocery', 'electronics']);
 
 const initialForm = {
   name: '',
@@ -132,6 +133,17 @@ export default function PlatformAdmin() {
       ? current.filter((id) => id !== moduleId)
       : [...current, moduleId]);
   }
+
+  function changeBusinessCategory(categoryId) {
+    setForm((current) => ({ ...current, categoryId }));
+    setSelectedModules((current) => current.filter((moduleId) => (
+      !industryModuleIds.has(moduleId) || moduleId === categoryId
+    )));
+  }
+
+  const visibleModuleOptions = moduleOptions.filter(([moduleId]) => (
+    !industryModuleIds.has(moduleId) || moduleId === form.categoryId
+  ));
 
   async function provisionWorkspace(event) {
     event.preventDefault();
@@ -580,7 +592,7 @@ export default function PlatformAdmin() {
                 <label>Workspace ID<input required pattern="[a-z0-9][a-z0-9\-]{2,127}" placeholder="e.g. sharma-jewellery" value={form.tenantId} onChange={(event) => setForm({ ...form, tenantId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
                 <label>Client owner email<input required type="email" value={form.ownerEmail} onChange={(event) => setForm({ ...form, ownerEmail: event.target.value })} /></label>
                 <label>Business category
-                  <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>
+                  <select value={form.categoryId} onChange={(event) => changeBusinessCategory(event.target.value)}>
                     {categories.map((category) => <option value={category.id} key={category.id}>{category.label}</option>)}
                   </select>
                 </label>
@@ -597,7 +609,7 @@ export default function PlatformAdmin() {
                   <legend>Client modules</legend>
                   <p>Dashboard is included automatically. Billing requires Customers and Inventory; Purchases requires Inventory; Accounts requires Billing and Purchases.</p>
                   <div className="module-list">
-                    {moduleOptions.map(([id, label]) => (
+                    {visibleModuleOptions.map(([id, label]) => (
                       <label key={id}>
                         <span>{label}</span>
                         <input type="checkbox" checked={selectedModules.includes(id)} onChange={() => toggleModule(id)} />

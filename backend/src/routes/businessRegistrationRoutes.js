@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { requirePlatformAdmin } from '../middleware/requirePlatformAdmin.js';
 import { getFirestore, initializeFirebase, serverTimestamp } from '../config/firebase.js';
 import { businessCategoryCatalog, buildRegistrationRecord, validateBusinessRegistration } from '../modules/businessRegistration.js';
-import { moduleCatalog } from '../modules/catalog.js';
+import { getIncompatibleIndustryModules, moduleCatalog } from '../modules/catalog.js';
 import { isPlatformAdmin } from '../modules/platformAdmin.js';
 
 const router = Router();
@@ -267,6 +267,9 @@ router.patch('/platform/registration-requests/:requestId/approve', adminGuard, a
   }
   if (!initialRequest.uid || !initialRequest.email || !initialRequest.businessName) {
     return res.status(409).json({ error: { code: 'REGISTRATION_INCOMPLETE', message: 'This registration request is missing required account details.' } });
+  }
+  if (getIncompatibleIndustryModules(initialRequest.moduleIds || [], initialRequest.categoryId).length) {
+    throwRequestError(409, 'MODULE_CATEGORY_MISMATCH', 'This registration request includes modules that do not match its business category.');
   }
 
   const account = await firebaseAdmin.auth().getUser(initialRequest.uid);

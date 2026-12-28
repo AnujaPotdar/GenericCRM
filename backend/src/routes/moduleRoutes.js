@@ -5,7 +5,7 @@ import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { requireTenantOwner } from '../middleware/requireTenantOwner.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
-import { moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
+import { getIncompatibleIndustryModules, moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -15,12 +15,16 @@ router.get('/modules', authenticate, (req, res) => {
 });
 
 router.get('/tenants/:tenantId/modules/effective', guarded, asyncHandler(async (req, res) => {
-  const snapshot = await getFirestore()
-    .collection('tenants').doc(req.tenantId).collection('modules').get();
-
+  const db = getFirestore();
+  const [tenantSnapshot, snapshot] = await Promise.all([
+    db.collection('platformTenants').doc(req.tenantId).get(),
+    db.collection('tenants').doc(req.tenantId).collection('modules').get()
+  ]);
+  const categoryId = tenantSnapshot.data()?.categoryId;
   const tenantModules = snapshot.docs
     .map((doc) => ({ id: doc.id, ...doc.data() }))
-    .filter((module) => module.enabled);
+    .filter((module) => module.enabled)
+    .filter((module) => getIncompatibleIndustryModules([module.id], categoryId).length === 0);
 
   res.json({
     modules: tenantModules.map((module) => ({
@@ -41,6 +45,18 @@ router.put('/tenants/:tenantId/modules/:moduleId/status', [...guarded, requireTe
   }
 
   const db = getFirestore();
+  if (req.body.enabled) {
+    const tenantSnapshot = await db.collection('platformTenants').doc(req.tenantId).get();
+    const categoryId = tenantSnapshot.data()?.categoryId;
+    if (getIncompatibleIndustryModules([moduleId], categoryId).length) {
+      return res.status(409).json({
+        error: {
+          code: 'MODULE_CATEGORY_MISMATCH',
+          message: 'This industry module does not match the workspace business category.'
+        }
+      });
+    }
+  }
   const modulesRef = db.collection('tenants').doc(req.tenantId).collection('modules');
   const snapshot = await modulesRef.get();
   const enabledIds = snapshot.docs
