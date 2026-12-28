@@ -76,7 +76,7 @@ export function permissionsForCategory(categoryId) {
     .filter(([permission]) => !incompatiblePermissions.has(permission)));
 }
 
-export function resolvePermissions(roleIds, customRoles = {}, categoryId, memberModuleIds) {
+export function resolvePermissions(roleIds, customRoles = {}, categoryId) {
   const permissions = new Set();
   for (const roleId of roleIds || []) {
     const role = builtInRoles[roleId] || customRoles[roleId];
@@ -84,11 +84,5 @@ export function resolvePermissions(roleIds, customRoles = {}, categoryId, member
     for (const permission of role?.permissions || []) permissions.add(permission);
   }
   const allowedPermissions = categoryId ? new Set(Object.keys(permissionsForCategory(categoryId))) : null;
-  const modulePermissions = Array.isArray(memberModuleIds)
-    ? new Set(memberModuleIds.flatMap((moduleId) => moduleCatalog[moduleId]?.permissions || []))
-    : null;
-  return [...permissions].filter((permission) => (
-    (!allowedPermissions || allowedPermissions.has(permission))
-    && (!modulePermissions || modulePermissions.has(permission))
-  ));
+  return [...permissions].filter((permission) => !allowedPermissions || allowedPermissions.has(permission));
 }

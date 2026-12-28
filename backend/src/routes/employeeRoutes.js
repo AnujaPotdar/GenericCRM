@@ -7,7 +7,6 @@ import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { tenantContext } from '../middleware/tenantContext.js';
 import { getFirestore, initializeFirebase, serverTimestamp } from '../config/firebase.js';
 import { builtInRoles } from '../modules/permissions.js';
-import { getIncompatibleIndustryModules, moduleCatalog } from '../modules/catalog.js';
 
 const router = Router();
 const tenantGuard = [authenticate, tenantContext, requireTenantMembership];
@@ -54,7 +53,6 @@ function serializeEmployee(snapshot) {
     phone: employee.phone || '',
     details: employee.details || '',
     roleIds: employee.roleIds || [],
-    moduleIds: Array.isArray(employee.moduleIds) ? employee.moduleIds : null,
     status: employee.status === 'active' ? 'active' : 'deactivated',
     joinedAt: toIso(employee.joinedAt)
   };
@@ -84,7 +82,6 @@ export function validateEmployeeInput(body) {
   const roleId = typeof body?.roleId === 'string' ? body.roleId.trim() : '';
   const details = typeof body?.details === 'string' ? body.details.trim() : '';
   const password = typeof body?.password === 'string' ? body.password : '';
-  const moduleIds = body?.moduleIds === undefined ? null : body.moduleIds;
   if (fullName.length < 2 || fullName.length > 120) {
     return { error: { code: 'INVALID_EMPLOYEE_NAME', message: 'Employee name must contain 2 to 120 characters.' } };
   }
@@ -103,11 +100,6 @@ export function validateEmployeeInput(body) {
   if (details.length > 2000) {
     return { error: { code: 'EMPLOYEE_DETAILS_TOO_LONG', message: 'Employee details must be 2,000 characters or fewer.' } };
   }
-  if (moduleIds !== null && (!Array.isArray(moduleIds) || moduleIds.some((moduleId) => (
-    typeof moduleId !== 'string' || !/^[a-z0-9-]{2,64}$/.test(moduleId)
-  )))) {
-    return { error: { code: 'INVALID_EMPLOYEE_MODULES', message: 'Choose valid workspace modules for this employee.' } };
-  }
   return {
     value: {
       fullName,
@@ -116,23 +108,9 @@ export function validateEmployeeInput(body) {
       phone,
       roleId,
       details,
-      password,
-      moduleIds: moduleIds === null ? null : [...new Set(moduleIds)]
+      password
     }
   };
-}
-
-export function resolveEmployeeModuleIds(selectedModuleIds, enabledModuleIds, rolePermissions, categoryId) {
-  const enabled = new Set([...enabledModuleIds, 'dashboard']);
-  const permittedModuleIds = [...enabled].filter((moduleId) => (
-    moduleCatalog[moduleId]?.permissions?.some((permission) => rolePermissions.includes(permission))
-    && getIncompatibleIndustryModules([moduleId], categoryId).length === 0
-  ));
-  const moduleIds = selectedModuleIds === null ? permittedModuleIds : selectedModuleIds;
-  if (moduleIds.some((moduleId) => !permittedModuleIds.includes(moduleId))) {
-    throw requestError(400, 'INVALID_EMPLOYEE_MODULES', "Select only enabled modules allowed by the employee's assigned role.");
-  }
-  return moduleIds;
 }
 
 export async function createOrReuseEmployeeAccount(firebaseAuth, employee, password) {
@@ -182,18 +160,15 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
   const platformMembershipRef = db.collection('platformUsers').doc(account.uid)
     .collection('memberships').doc(req.tenantId);
   const roleRef = roles.doc(employee.roleId);
-  const modulesRef = db.collection('tenants').doc(req.tenantId).collection('modules');
   const memberQuery = members.where('emailLower', '==', employee.email);
-  let assignedModuleIds = [];
   try {
-    assignedModuleIds = await db.runTransaction(async (transaction) => {
-      const [roleSnapshot, memberSnapshot, platformMembershipSnapshot, matchingMembers, matchingInvitations, modulesSnapshot] = await Promise.all([
+    await db.runTransaction(async (transaction) => {
+      const [roleSnapshot, memberSnapshot, platformMembershipSnapshot, matchingMembers, matchingInvitations] = await Promise.all([
         transaction.get(roleRef),
         transaction.get(memberRef),
         transaction.get(platformMembershipRef),
         transaction.get(memberQuery),
-        transaction.get(invitations.where('emailLower', '==', employee.email)),
-        transaction.get(modulesRef)
+        transaction.get(invitations.where('emailLower', '==', employee.email))
       ]);
       if (!roleSnapshot.exists || roleSnapshot.data()?.active === false) {
         throw requestError(400, 'INVALID_EMPLOYEE_ROLE', 'The selected role is unavailable. Choose an active role created in this workspace.');
@@ -202,16 +177,6 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
         || matchingMembers.docs.length > 0) {
         throw requestError(409, 'EMPLOYEE_MEMBERSHIP_EXISTS', 'This person already has a membership in this workspace.');
       }
-
-      const enabledModuleIds = modulesSnapshot.docs
-        .filter((snapshot) => snapshot.data()?.enabled)
-        .map((snapshot) => snapshot.id);
-      const moduleIds = resolveEmployeeModuleIds(
-        employee.moduleIds,
-        enabledModuleIds,
-        roleSnapshot.data().permissions || [],
-        req.tenant?.categoryId
-      );
 
       const timestamp = serverTimestamp();
       for (const invitationSnapshot of matchingInvitations.docs) {
@@ -239,7 +204,6 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
         uid: account.uid,
         ...employee,
         roleIds: [employee.roleId],
-        moduleIds,
         status: 'active',
         joinedAt: timestamp,
         updatedAt: timestamp
@@ -247,7 +211,6 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
       transaction.create(platformMembershipRef, {
         tenantId: req.tenantId,
         roleIds: [employee.roleId],
-        moduleIds,
         status: 'active',
         createdAt: timestamp,
         updatedAt: timestamp
@@ -259,7 +222,6 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
         email: employee.email,
         roleId: employee.roleId
       });
-      return moduleIds;
     });
   } catch (error) {
     if (accountCreated) {
@@ -283,7 +245,6 @@ router.post('/tenants/:tenantId/employees', ownerGuard, asyncHandler(async (req,
       phone: employee.phone,
       details: employee.details,
       roleIds: [employee.roleId],
-      moduleIds: assignedModuleIds,
       accountReused: !accountCreated,
       status: 'active'
     }

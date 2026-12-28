@@ -11,7 +11,7 @@ export function requirePermission(...requiredPermissions) {
         customRoleSnapshots.docs.map((doc) => [doc.id, { id: doc.id, ...doc.data() }])
       );
 
-      req.permissions = resolvePermissions(roleIds, customRoles, req.tenant?.categoryId, req.membership?.moduleIds);
+      req.permissions = resolvePermissions(roleIds, customRoles, req.tenant?.categoryId);
       const allowed = requiredPermissions.every((permission) => req.permissions.includes(permission));
       if (!allowed) {
         return res.status(403).json({

@@ -128,54 +128,8 @@
 }
 
 .employee-details-field,
-.employee-form-actions,
-.employee-module-picker {
+.employee-form-actions {
   grid-column: 1 / -1;
-}
-
-.employee-module-picker {
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border, #e3e2dd);
-  border-radius: 10px;
-}
-
-.employee-module-picker legend {
-  padding: 0 5px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.employee-module-picker > p,
-.employee-module-picker > small {
-  display: block;
-  margin: 0 0 10px;
-  color: var(--muted, #77746f);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.employee-module-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 8px 14px;
-}
-
-.employee-module-grid label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.employee-module-grid input {
-  width: 16px;
-  height: 16px;
-  min-width: 16px;
-  padding: 0;
-  border: 0;
-  accent-color: var(--ink, #201917);
 }
 
 .employee-form-actions {
@@ -386,7 +340,6 @@
 
   .employee-details-field,
   .employee-form-actions,
-  .employee-module-picker,
   .employee-role-form fieldset {
     grid-column: 1;
   }

@@ -62,9 +62,9 @@ test('role permissions expose industry access only for the matching category', (
   assert.ok(!effectivePermissions.includes('hotel.manage'));
 });
 
-test('employee permissions are capped by the modules assigned to the membership', () => {
+test('employee module access comes from the assigned role permissions', () => {
   const permissions = resolvePermissions(['operations'], {
     operations: { permissions: ['dashboard.view', 'customers.view', 'suppliers.view', 'suppliers.manage'] }
-  }, 'clothing', ['dashboard', 'customers']);
-  assert.deepEqual(permissions, ['dashboard.view', 'customers.view']);
+  }, 'clothing');
+  assert.deepEqual(permissions, ['dashboard.view', 'customers.view', 'suppliers.view', 'suppliers.manage']);
 });

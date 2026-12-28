@@ -37,10 +37,8 @@ router.get('/tenants/:tenantId/users/me', tenantGuard, asyncHandler(async (req, 
     permissions: resolvePermissions(
       req.membership.roleIds || [],
       customRoles,
-      req.tenant?.categoryId,
-      req.membership.moduleIds
-    ),
-    moduleIds: Array.isArray(req.membership.moduleIds) ? req.membership.moduleIds : null
+      req.tenant?.categoryId
+    )
   });
 }));
 
