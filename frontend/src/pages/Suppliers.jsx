@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 export default function Suppliers() {
   const { tenantId: routeTenantId } = useParams();
   const tenantId = routeTenantId || 'demo';
   const { isConfigured } = useAuth();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'suppliers');
   const [suppliers, setSuppliers] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', phone: '', address: '' });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -44,8 +47,9 @@ export default function Suppliers() {
       return;
     }
     try {
-      await api.post(`/tenants/${tenantId}/suppliers`, form);
+      await api.post(`/tenants/${tenantId}/suppliers`, { ...form, customFields: customValues });
       setForm({ name: '', email: '', phone: '', address: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -62,6 +66,7 @@ export default function Suppliers() {
         <input type="email" placeholder="Email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         <input placeholder="Phone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
         <input placeholder="Address" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button>Add supplier</button>
       </form>
       {error && <p className="setup-error">{error}</p>}
@@ -75,6 +80,13 @@ export default function Suppliers() {
             <span>{supplier.phone || '—'}</span>
             <span>{supplier.address || '—'}</span>
             <span className="stage">{supplier.status}</span>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="suppliers"
+              record={supplier}
+              fields={customFields}
+              onSaved={(values) => setSuppliers((current) => current.map((item) => item.id === supplier.id ? { ...item, customFields: values } : item))}
+            />
           </div>
         ))}
         {!loading && suppliers.length === 0 && <div className="customer-empty">No suppliers found.</div>}

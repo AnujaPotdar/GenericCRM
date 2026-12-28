@@ -5,6 +5,7 @@ import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { requirePermission } from '../middleware/requirePermission.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
 import { postJournalEntryInTransaction, systemLedgerAccounts } from '../modules/ledgerPosting.js';
 import { roundMoney, weightedAverageCost } from '../modules/inventoryCosting.js';
 import { calculatePurchaseReceipt } from '../modules/purchaseOrders.js';
@@ -28,6 +29,7 @@ async function postPurchaseInTransaction(transaction, tenantRef, {
   items,
   reference,
   dueDate,
+  customFields = {},
   sourcePurchaseOrderId = '',
   userId
 }) {
@@ -112,6 +114,7 @@ async function postPurchaseInTransaction(transaction, tenantRef, {
     status: 'posted',
     reference,
     dueDate,
+    customFields,
     ...(sourcePurchaseOrderId ? { sourcePurchaseOrderId } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -166,6 +169,7 @@ router.get('/tenants/:tenantId/purchase-orders', guarded, requirePermission('pur
 
 router.post('/tenants/:tenantId/purchase-orders', guarded, requirePermission('purchases.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'purchases', body.customFields, {}, { applyDefaults: true });
   const supplierId = typeof body.supplierId === 'string' ? body.supplierId : '';
   const items = Array.isArray(body.items) ? body.items : [];
   const normalizedItems = items.map((item) => ({
@@ -219,6 +223,7 @@ router.post('/tenants/:tenantId/purchase-orders', guarded, requirePermission('pu
       total: roundMoney(orderItems.reduce((sum, item) =>
         sum + roundMoney(item.orderedQuantity * item.unitCost), 0)),
       reference: typeof body.reference === 'string' ? body.reference.slice(0, 80) : '',
+      customFields,
       status: 'open',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -286,6 +291,7 @@ router.post('/tenants/:tenantId/purchase-orders/:purchaseOrderId/receive', guard
       items: receivedItems,
       reference,
       dueDate,
+      customFields: order.customFields || {},
       sourcePurchaseOrderId: purchaseOrderRef.id,
       userId: req.auth.uid
     });
@@ -343,6 +349,7 @@ router.post('/tenants/:tenantId/purchase-orders/:purchaseOrderId/cancel', guarde
 
 router.post('/tenants/:tenantId/purchases', guarded, requirePermission('purchases.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'purchases', body.customFields, {}, { applyDefaults: true });
   const dueDate = body.dueDate === undefined ? defaultDueDate() : body.dueDate;
   if (!validDateOnly(dueDate)) {
     return res.status(400).json({ error: { code: 'INVALID_PURCHASE_DUE_DATE', message: 'Due date must be a valid YYYY-MM-DD date.' } });
@@ -379,6 +386,7 @@ router.post('/tenants/:tenantId/purchases', guarded, requirePermission('purchase
       items: normalizedItems,
       reference,
       dueDate,
+      customFields,
       userId: req.auth.uid
     });
   });

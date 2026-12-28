@@ -616,6 +616,10 @@ button { font: inherit; }
 .purchase-form { display: grid; grid-template-columns: repeat(4, 1fr) 1fr auto; gap: 8px; margin: 22px 0; }
 .purchase-direct-form { grid-template-columns: repeat(6, minmax(0, 1fr)) auto; }
 .purchase-form input, .purchase-form select { border: 1px solid #dcdbd5; border-radius: 9px; background: #fff; padding: 9px 10px; min-width: 0; }
+.purchase-new-product-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 12px; border: 1px dashed #d8d6cf; border-radius: 10px; background: #faf9f7; }
+.purchase-new-product-fields h3, .purchase-new-product-fields .custom-field-inputs { grid-column: 1 / -1; }
+.purchase-new-product-fields h3 { margin: 0; color: #57524c; font-size: 12px; }
+.purchase-new-product-fields > button { justify-self: start; }
 .purchase-form button { border: 0; border-radius: 9px; background: #201917; color: #fff; padding: 9px 12px; font-weight: 700; }
 .purchase-table { background: #fff; border: 1px solid #e3e2dd; border-radius: 14px; overflow-x: auto; }
 .purchase-head, .purchase-row { display: grid; grid-template-columns: 1.2fr 1fr .5fr .7fr .8fr .7fr .6fr; align-items: center; min-width: 860px; padding: 0 14px; gap: 8px; }
@@ -646,6 +650,7 @@ button { font: inherit; }
 .invoice-document-table { width: 100%; }
 .invoice-document-line { display: grid; grid-template-columns: minmax(150px, 1fr) .4fr .7fr .9fr .7fr; align-items: center; gap: 10px; min-height: 38px; border-bottom: 1px solid #efeee9; font-size: 10px; }
 .invoice-document-line > :nth-child(n+2) { text-align: right; }
+.invoice-pricing-details { display: block; margin-top: 4px; color: #77716a; font-size: 9px; line-height: 1.4; }
 .invoice-document-head { color: #85827e; font-weight: 700; }
 .invoice-document-totals { width: min(340px,100%); margin: 18px 0 0 auto; }
 .invoice-document-totals div { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #efeee9; font-size: 11px; }
@@ -733,6 +738,10 @@ button { font: inherit; }
 .industry-form input, .industry-form select { border: 1px solid #dcdbd5; border-radius: 9px; background: #fff; padding: 9px 10px; }
 .industry-form input[type="checkbox"] { width: 18px; height: 18px; }
 .industry-form button { align-self: end; border: 0; border-radius: 9px; background: #201917; color: #fff; padding: 10px 14px; font-weight: 700; }
+.pricing-configuration { margin-top: 24px; }
+.pricing-configuration h2 { margin: 0; color: #201917; font-size: 17px; }
+.pricing-configuration > p { color: #77746f; font-size: 11px; }
+.hotel-season-rate { grid-column: 1 / -1; display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr auto; gap: 8px; }
 .saved-state { align-self: center; color: #4f9879; font-size: 11px; }
 .workflow-list { max-width: 720px; background: #fff; border: 1px solid #e3e2dd; border-radius: 14px; padding: 16px; margin-top: 16px; }
 .workflow-list h2 { font-size: 16px; margin: 0 0 10px; }
@@ -926,6 +935,7 @@ button { font: inherit; }
   .inventory-head, .inventory-row { min-width: 900px; }
   .purchase-form { grid-template-columns: 1fr; }
   .purchase-order-line-entry { grid-template-columns: 1fr; }
+  .purchase-new-product-fields { grid-template-columns: 1fr; }
   .purchase-order-heading { align-items: flex-start; flex-direction: column; }
   .invoice-form { grid-template-columns: 1fr; }
   .payment-form { grid-template-columns: 1fr; }
@@ -950,6 +960,7 @@ button { font: inherit; }
   .financial-summary { grid-template-columns: repeat(2, 1fr); }
   .financial-grid { grid-template-columns: 1fr; }
   .industry-form { grid-template-columns: 1fr; }
+  .hotel-season-rate { grid-template-columns: 1fr; }
   .restaurant-order-form { grid-template-columns: 1fr; }
   .restaurant-menu-line { grid-template-columns: 1fr; }
   .plan-grid { grid-template-columns: 1fr; }

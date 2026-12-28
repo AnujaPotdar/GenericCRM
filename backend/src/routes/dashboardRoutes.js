@@ -3,6 +3,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { tenantContext } from '../middleware/tenantContext.js';
 import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { requirePermission } from '../middleware/requirePermission.js';
 import { getFirestore } from '../config/firebase.js';
 import { roundMoney } from '../modules/inventoryCosting.js';
 import { summarizeMonthlyPerformance } from '../modules/dashboardSummary.js';
@@ -10,9 +11,12 @@ import { summarizeMonthlyPerformance } from '../modules/dashboardSummary.js';
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
 
-router.get('/tenants/:tenantId/dashboard/summary', guarded, asyncHandler(async (req, res) => {
+router.get('/tenants/:tenantId/dashboard/summary', [...guarded, requirePermission('dashboard.view')], asyncHandler(async (req, res) => {
   const db = getFirestore();
   const tenantRef = db.collection('tenants').doc(req.tenantId);
+  const canView = (permission) => req.permissions.includes(permission);
+  const emptyCount = { data: () => ({ count: 0 }) };
+  const emptySnapshot = { docs: [], size: 0 };
   const [
     customersCount,
     products,
@@ -29,19 +33,19 @@ router.get('/tenants/:tenantId/dashboard/summary', guarded, asyncHandler(async (
     tasks,
     profile
   ] = await Promise.all([
-    tenantRef.collection('customers').count().get(),
-    tenantRef.collection('products').get(),
-    tenantRef.collection('suppliers').get(),
-    tenantRef.collection('invoices').count().get(),
-    tenantRef.collection('invoices').where('status', '==', 'posted').get(),
-    tenantRef.collection('purchases').count().get(),
-    tenantRef.collection('purchases').where('status', '==', 'posted').get(),
-    tenantRef.collection('expenses').count().get(),
-    tenantRef.collection('expenses').where('status', '==', 'posted').get(),
-    tenantRef.collection('accounts').count().get(),
-    tenantRef.collection('stockLevels').get(),
-    tenantRef.collection('deals').get(),
-    tenantRef.collection('tasks').get(),
+    canView('customers.view') ? tenantRef.collection('customers').count().get() : Promise.resolve(emptyCount),
+    canView('inventory.view') ? tenantRef.collection('products').get() : Promise.resolve(emptySnapshot),
+    canView('suppliers.view') ? tenantRef.collection('suppliers').get() : Promise.resolve(emptySnapshot),
+    canView('billing.view') ? tenantRef.collection('invoices').count().get() : Promise.resolve(emptyCount),
+    canView('billing.view') ? tenantRef.collection('invoices').where('status', '==', 'posted').get() : Promise.resolve(emptySnapshot),
+    canView('purchases.view') ? tenantRef.collection('purchases').count().get() : Promise.resolve(emptyCount),
+    canView('purchases.view') ? tenantRef.collection('purchases').where('status', '==', 'posted').get() : Promise.resolve(emptySnapshot),
+    canView('accounts.view') ? tenantRef.collection('expenses').count().get() : Promise.resolve(emptyCount),
+    canView('accounts.view') ? tenantRef.collection('expenses').where('status', '==', 'posted').get() : Promise.resolve(emptySnapshot),
+    canView('accounts.view') ? tenantRef.collection('accounts').count().get() : Promise.resolve(emptyCount),
+    canView('inventory.view') ? tenantRef.collection('stockLevels').get() : Promise.resolve(emptySnapshot),
+    canView('deals.view') ? tenantRef.collection('deals').get() : Promise.resolve(emptySnapshot),
+    canView('tasks.view') ? tenantRef.collection('tasks').get() : Promise.resolve(emptySnapshot),
     tenantRef.collection('config').doc('profile').get()
   ]);
 
@@ -133,7 +137,8 @@ router.get('/tenants/:tenantId/dashboard/summary', guarded, asyncHandler(async (
     availability: {
       sales: invoicesCount.data().count > 0,
       purchases: purchasesCount.data().count > 0
-    }
+    },
+    permissions: req.permissions
   });
 }));
 

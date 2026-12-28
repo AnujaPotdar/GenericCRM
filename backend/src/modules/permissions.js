@@ -21,6 +21,8 @@ export const permissionCatalog = Object.freeze({
   'reports.export': 'Export reports',
   'restaurant.view': 'View restaurant orders',
   'restaurant.manage': 'Manage restaurant orders',
+  'hotel.view': 'View rooms and bookings',
+  'hotel.manage': 'Manage rooms and bookings',
   'users.view': 'View users',
   'users.invite': 'Invite users',
   'users.manage': 'Manage users',
@@ -47,7 +49,7 @@ export const builtInRoles = Object.freeze({
       'suppliers.view', 'suppliers.manage',
       'inventory.view', 'inventory.manage', 'billing.view', 'billing.create',
       'purchases.view', 'purchases.manage', 'accounts.view', 'reports.view',
-      'reports.export', 'restaurant.view', 'restaurant.manage', 'users.view'
+      'reports.export', 'restaurant.view', 'restaurant.manage', 'hotel.view', 'hotel.manage', 'users.view'
     ]
   },
   employee: {
@@ -57,7 +59,7 @@ export const builtInRoles = Object.freeze({
       'dashboard.view', 'customers.view', 'deals.view', 'tasks.view', 'inventory.view',
       'suppliers.view',
       'billing.view', 'purchases.view', 'accounts.view', 'reports.view',
-      'restaurant.view', 'restaurant.manage'
+      'restaurant.view', 'restaurant.manage', 'hotel.view'
     ]
   }
 });
@@ -66,6 +68,7 @@ export function resolvePermissions(roleIds, customRoles = {}) {
   const permissions = new Set();
   for (const roleId of roleIds || []) {
     const role = builtInRoles[roleId] || customRoles[roleId];
+    if (role?.active === false) continue;
     for (const permission of role?.permissions || []) permissions.add(permission);
   }
   return [...permissions];

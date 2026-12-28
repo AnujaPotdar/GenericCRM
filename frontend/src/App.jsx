@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { doc, getDoc } from 'firebase/firestore';
+import ProfileDialog from './components/ProfileDialog';
 import Onboarding from './pages/Onboarding';
 import UserManagement from './pages/UserManagement';
 import Customers from './pages/Customers';
 import Suppliers from './pages/Suppliers';
 import Inventory from './pages/Inventory';
 import Purchases from './pages/Purchases';
-import Invoices from './pages/Invoices';
+import SalesWorkspace from './pages/SalesWorkspace';
 import Payments from './pages/Payments';
 import Expenses from './pages/Expenses';
 import SalesReturns from './pages/SalesReturns';
@@ -20,6 +22,7 @@ import Deals from './pages/Deals';
 import Tasks from './pages/Tasks';
 import Reports from './pages/Reports';
 import TaxSettings from './pages/TaxSettings';
+import CustomFieldsSettings from './pages/CustomFieldsSettings';
 import AuthPage from './pages/AuthPage';
 import TenantSelection from './pages/TenantSelection';
 import LandingPage from './pages/LandingPage';
@@ -27,6 +30,7 @@ import FeaturesPricing from './pages/FeaturesPricing';
 import AcceptInvitation from './pages/AcceptInvitation';
 import WorkspacePending from './pages/WorkspacePending';
 import { useAuth } from './auth/AuthContext';
+import { db } from './config/firebase';
 import { getCurrentUser, getDashboardSummary, getEffectiveModules, getOnboarding } from './services/tenantApi';
 import { api } from './services/api';
 import { cacheWorkspaceBranding, getCachedWorkspaceBranding, getWorkspaceThemeStyle } from './components/workspaceThemes';
@@ -43,6 +47,8 @@ const navIconClasses = {
   supplierReturns: 'fa-solid fa-rotate-left',
   supplierPayments: 'fa-solid fa-money-bill-transfer',
   billing: 'fa-solid fa-file-invoice-dollar',
+  hotelBookings: 'fa-solid fa-calendar-check',
+  hotelInvoices: 'fa-solid fa-file-invoice',
   taxes: 'fa-solid fa-percent',
   returns: 'fa-solid fa-arrow-rotate-left',
   payments: 'fa-regular fa-credit-card',
@@ -51,19 +57,41 @@ const navIconClasses = {
   industry: 'fa-solid fa-store',
   users: 'fa-solid fa-user-shield',
   settings: 'fa-solid fa-gear',
+  customFields: 'fa-solid fa-list-check',
   logout: 'fa-solid fa-arrow-right-from-bracket',
   search: 'fa-solid fa-magnifying-glass',
   bell: 'fa-regular fa-bell',
 };
 
 const reportNavigation = [
-  { id: 'overview', label: 'Financial overview' },
-  { id: 'sales', label: 'Sales', modules: ['billing'] },
-  { id: 'inventory', label: 'Inventory', modules: ['inventory'] },
-  { id: 'payments', label: 'Payments', modules: ['billing', 'purchases'] },
-  { id: 'purchases', label: 'Purchases', modules: ['purchases'] },
-  { id: 'expenses', label: 'Expenses', modules: ['accounts'] },
+  { id: 'overview', label: 'Financial overview', permission: 'dashboard.view' },
+  { id: 'sales', label: 'Sales', modules: ['billing'], permission: 'billing.view' },
+  { id: 'inventory', label: 'Inventory', modules: ['inventory'], permission: 'inventory.view' },
+  { id: 'payments', label: 'Payments', modules: ['billing', 'purchases'], anyPermissions: ['billing.view', 'purchases.view'] },
+  { id: 'purchases', label: 'Purchases', modules: ['purchases'], permission: 'purchases.view' },
+  { id: 'expenses', label: 'Expenses', modules: ['accounts'], permission: 'accounts.view' },
 ];
+
+const navigationPermissions = Object.freeze({
+  dashboard: 'dashboard.view',
+  reports: 'reports.view',
+  customers: 'customers.view',
+  deals: 'deals.view',
+  tasks: 'tasks.view',
+  suppliers: 'suppliers.view',
+  inventory: 'inventory.view',
+  purchases: 'purchases.view',
+  supplierReturns: 'purchases.view',
+  supplierPayments: 'purchases.view',
+  billing: 'billing.view',
+  hotelBookings: 'hotel.view',
+  hotelInvoices: 'billing.view',
+  taxes: 'billing.view',
+  returns: 'billing.view',
+  payments: 'billing.view',
+  expenses: 'accounts.view',
+  accounts: 'accounts.view',
+});
 
 function Icon({ name, className = '' }) {
   const iconClass = navIconClasses[name] || 'fa-solid fa-circle';
@@ -74,6 +102,39 @@ function WorkspaceRedirect({ destination }) {
   const { user, isConfigured } = useAuth();
   if (!isConfigured || !user) return <Navigate to="/login" replace />;
   return <Navigate to="/workspaces" replace state={{ destination }} />;
+}
+
+const workspaceProfileRetryDelays = [500, 1000, 2000, 2500];
+
+function isTransientWorkspaceError(error) {
+  const status = error.response?.status;
+  return !error.response || status === 429 || status >= 500;
+}
+
+async function getWorkspaceProfile(signal) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await getCurrentUser({ signal });
+    } catch (error) {
+      if (signal.aborted || attempt >= workspaceProfileRetryDelays.length || !isTransientWorkspaceError(error)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, workspaceProfileRetryDelays[attempt]));
+    }
+  }
+}
+
+function workspaceLoadError(error) {
+  if (!error.response && !String(error.code || '').startsWith('auth/')) {
+    return `Could not reach the CRM API at ${api.defaults.baseURL}. Make sure the backend is running, then try again.`;
+  }
+  if (!error.response && String(error.code || '').startsWith('auth/')) {
+    return 'Firebase could not confirm your sign-in. Check your connection and Firebase configuration, then try again.';
+  }
+  if (error.response.status >= 500) {
+    return `The CRM backend returned HTTP ${error.response.status} while loading your workspace. Check the backend logs, then try again.`;
+  }
+  return error.response?.data?.error?.message || error.message || 'Could not identify your account role.';
 }
 
 function RequireAuth() {
@@ -145,10 +206,11 @@ function RoleRedirect() {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     setError('');
     async function identifyAccount() {
       try {
-        const profile = await getCurrentUser();
+        const profile = await getWorkspaceProfile(controller.signal);
         if (!active) return;
         if (profile.platformAdmin) {
           setDestination('/platform/admin');
@@ -172,13 +234,14 @@ function RoleRedirect() {
         }
       } catch (cause) {
         if (active) {
-          setError(cause.response?.data?.error?.message || cause.message || 'Could not identify your account role.');
+          setError(workspaceLoadError(cause));
         }
       }
     }
     identifyAccount();
     return () => {
       active = false;
+      controller.abort();
     };
   }, [attempt]);
 
@@ -206,6 +269,9 @@ function HomeRoute() {
 function Sidebar({
   tenantId,
   enabledModules = [],
+  memberPermissions = [],
+  isBusinessOwner = false,
+  categoryId = '',
   branding = null,
   tenantName = '',
   collapsed = false,
@@ -217,12 +283,45 @@ function Sidebar({
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const isReportsPage = Boolean(tenantId && location.pathname === `/tenants/${tenantId}/reports`);
+  const isHotelWorkspace = categoryId === 'hotel';
   const [reportsOpen, setReportsOpen] = useState(isReportsPage);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [profileDialogMode, setProfileDialogMode] = useState('');
+  const [profileState, setProfileState] = useState({
+    uid: user?.uid,
+    displayName: user?.displayName || '',
+    photoURL: user?.photoURL || ''
+  });
+  const [profileImageFailed, setProfileImageFailed] = useState(false);
 
   useEffect(() => {
     setLogoFailed(false);
   }, [branding?.logoUrl]);
+
+  useEffect(() => {
+    setProfileState({
+      uid: user?.uid,
+      displayName: user?.displayName || '',
+      photoURL: user?.photoURL || ''
+    });
+    setProfileImageFailed(false);
+    if (!user?.uid || !db) return undefined;
+
+    let active = true;
+    getDoc(doc(db, 'userProfiles', user.uid))
+      .then((snapshot) => {
+        const photoURL = snapshot.data()?.photoDataUrl;
+        if (active && typeof photoURL === 'string') {
+          setProfileState((current) => current.uid === user.uid ? { ...current, photoURL } : current);
+        }
+      })
+      .catch((error) => {
+        console.error('Could not load the profile picture.', error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
 
   const tenantSections = [
     {
@@ -242,7 +341,12 @@ function Sidebar({
         ['inventory', 'Inventory', `/tenants/${tenantId}/inventory`],
         ['purchases', 'Purchases', `/tenants/${tenantId}/purchases`],
         ['supplierReturns', 'Supplier Returns', `/tenants/${tenantId}/supplier-returns`],
-        ['billing', 'Sales & Invoices', `/tenants/${tenantId}/invoices`],
+        ...(isHotelWorkspace
+          ? [
+            ['hotelBookings', 'Hotel Bookings', `/tenants/${tenantId}/invoices`],
+            ['hotelInvoices', 'Invoices', `/tenants/${tenantId}/invoices?view=invoices`],
+          ]
+          : [['billing', 'Sales & Invoices', `/tenants/${tenantId}/invoices`]]),
         ['returns', 'Sales Returns', `/tenants/${tenantId}/returns`],
       ],
     },
@@ -257,11 +361,17 @@ function Sidebar({
       ],
     },
     {
+      title: 'User Management',
+      items: [
+        ['users', 'Employees', `/tenants/${tenantId}/users`],
+      ],
+    },
+    {
       title: 'Workspace',
       items: [
         ['industry', 'Industry', `/tenants/${tenantId}/industry`],
-        ['users', 'Users & Roles', `/tenants/${tenantId}/users`],
         ['settings', 'Settings', `/onboarding/${tenantId}`],
+        ['customFields', 'Custom Fields', `/tenants/${tenantId}/custom-fields`],
       ],
     },
   ];
@@ -284,30 +394,41 @@ function Sidebar({
   const alwaysVisible = new Set([
     'dashboard', 'tasks', 'reports', 'taxes', 'suppliers', 'inventory',
     'purchases', 'supplierReturns', 'supplierPayments', 'payments',
-    'expenses', 'industry', 'users', 'settings',
+    'expenses', 'industry', 'users', 'settings', 'customFields',
+    'hotelBookings', 'hotelInvoices',
   ]);
 
   const sections = tenantId
     ? tenantSections
       .map((section) => ({
         ...section,
-        items: section.items.filter(([key]) =>
-          alwaysVisible.has(key) || enabled.has(key) || (key === 'returns' && enabled.has('billing'))
-        ),
+      items: section.items.filter(([key]) => {
+        const ownerOnly = ['users', 'settings', 'customFields', 'industry'].includes(key);
+        const requiredPermission = navigationPermissions[key];
+        return (!ownerOnly || isBusinessOwner)
+          && (!requiredPermission || memberPermissions.includes(requiredPermission))
+          && (alwaysVisible.has(key) || enabled.has(key) || (key === 'returns' && enabled.has('billing')));
+      }),
       }))
       .filter((section) => section.items.length > 0)
     : defaultSections;
 
   const allItems = sections.flatMap((section) => section.items);
-  const visibleReports = reportNavigation.filter((item) =>
-    !item.modules || item.modules.some((moduleId) => enabled.has(moduleId))
-  );
+  const visibleReports = reportNavigation.filter((item) => (
+    (!item.modules || item.modules.some((moduleId) => enabled.has(moduleId)))
+    && (!item.permission || memberPermissions.includes(item.permission))
+    && (!item.anyPermissions || item.anyPermissions.some((permission) => memberPermissions.includes(permission)))
+  ));
   const selectedReport = new URLSearchParams(location.search).get('view') || 'overview';
-  const active = allItems.find(([, , route]) => location.pathname === route)?.[0]
+  const active = isHotelWorkspace && location.pathname === `/tenants/${tenantId}/invoices` && selectedReport === 'invoices'
+    ? 'hotelInvoices'
+    : allItems.find(([, , route]) => location.pathname === route.split('?')[0])?.[0]
     || (tenantId && location.pathname === `/onboarding/${tenantId}` ? 'settings' : '');
 
   const displayBrand = branding?.appName || tenantName || 'NexusBiz';
-  const userLabel = user?.displayName || user?.email?.split('@')[0] || 'Workspace User';
+  const userLabel = (profileState.uid === user?.uid ? profileState.displayName : '')
+    || user?.displayName || user?.email?.split('@')[0] || 'Workspace User';
+  const profilePhotoURL = profileState.uid === user?.uid ? profileState.photoURL : user?.photoURL;
   const userInitials = userLabel.slice(0, 2).toUpperCase();
 
   return (
@@ -421,13 +542,25 @@ function Sidebar({
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-user-chip">
-            <div className="sidebar-user-avatar">{userInitials}</div>
+          <button
+            type="button"
+            className="sidebar-user-chip"
+            aria-label="View profile"
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(profileDialogMode)}
+            title={collapsed ? `${userLabel} · View profile` : 'View profile'}
+            onClick={() => setProfileDialogMode('view')}
+          >
+            <span className="sidebar-user-avatar">
+              {profilePhotoURL && !profileImageFailed
+                ? <img src={profilePhotoURL} alt="" onError={() => setProfileImageFailed(true)} />
+                : userInitials}
+            </span>
             <div className="sidebar-user-meta">
               <strong>{userLabel}</strong>
               <small>{tenantId ? 'Workspace Member' : 'Platform User'}</small>
             </div>
-          </div>
+          </button>
           <button
             type="button"
             className="side-button logout"
@@ -443,6 +576,22 @@ function Sidebar({
           </button>
         </div>
       </aside>
+      {profileDialogMode && (
+        <ProfileDialog
+          user={user}
+          profilePhotoURL={profileState.uid === user?.uid ? profileState.photoURL : user?.photoURL}
+          mode={profileDialogMode}
+          onClose={() => setProfileDialogMode('')}
+          onSwitchWorkspace={tenantId ? () => {
+            setProfileDialogMode('');
+            navigate('/workspaces');
+          } : undefined}
+          onSaved={(profile) => {
+            setProfileState({ uid: user?.uid, ...profile });
+            setProfileDialogMode('');
+          }}
+        />
+      )}
     </>
   );
 }
@@ -450,6 +599,8 @@ function Sidebar({
 function TenantPageLayout() {
   const { tenantId } = useParams();
   const [enabledModules, setEnabledModules] = useState([]);
+  const [memberAccess, setMemberAccess] = useState({ permissions: [], isBusinessOwner: false, loading: true });
+  const [categoryId, setCategoryId] = useState('');
   const [brandingState, setBrandingState] = useState(() => ({
     tenantId,
     branding: getCachedWorkspaceBranding(tenantId)
@@ -474,12 +625,18 @@ function TenantPageLayout() {
     let active = true;
     const cachedBranding = getCachedWorkspaceBranding(tenantId);
     setEnabledModules([]);
+    setCategoryId('');
+    setMemberAccess({ permissions: [], isBusinessOwner: false, loading: true });
     setBrandingState({ tenantId, branding: cachedBranding });
     setTenantName('');
     setError('');
-    getOnboarding(tenantId)
-      .then((configuration) => {
+    Promise.all([
+      getOnboarding(tenantId),
+      api.get(`/tenants/${tenantId}/users/me`)
+    ])
+      .then(([configuration, accessResponse]) => {
         if (!active) return;
+        setCategoryId(configuration.categoryId || '');
         setEnabledModules((configuration.modules || [])
           .filter((module) => module.enabled)
           .map((module) => module.id));
@@ -487,9 +644,17 @@ function TenantPageLayout() {
         cacheWorkspaceBranding(tenantId, nextBranding);
         setBrandingState({ tenantId, branding: nextBranding });
         setTenantName(configuration.profile?.name || '');
+        setMemberAccess({
+          permissions: accessResponse.data.permissions || [],
+          isBusinessOwner: Boolean(accessResponse.data.isBusinessOwner),
+          loading: false
+        });
       })
       .catch((cause) => {
-        if (active) setError(cause.response?.data?.error?.message || cause.message || 'Could not load workspace navigation.');
+        if (active) {
+          setMemberAccess({ permissions: [], isBusinessOwner: false, loading: false });
+          setError(cause.response?.data?.error?.message || cause.message || 'Could not load workspace navigation.');
+        }
       });
     return () => { active = false; };
   }, [tenantId]);
@@ -502,6 +667,9 @@ function TenantPageLayout() {
       <Sidebar
         tenantId={tenantId}
         enabledModules={enabledModules}
+        memberPermissions={memberAccess.permissions}
+        isBusinessOwner={memberAccess.isBusinessOwner}
+        categoryId={categoryId}
         branding={branding}
         tenantName={tenantName}
         collapsed={collapsed}
@@ -517,7 +685,7 @@ function TenantPageLayout() {
           <span className="mobile-brand-label">{branding?.appName || tenantName || 'NexusBiz'}</span>
         </div>
         {error && <div className="workspace-navigation-error" role="alert">{error}</div>}
-        <Outlet context={{ enabledModules }} />
+        <Outlet context={{ enabledModules, memberPermissions: memberAccess.permissions, isBusinessOwner: memberAccess.isBusinessOwner }} />
       </div>
     </div>
   );
@@ -616,7 +784,40 @@ function ThemeSwitcher() {
   );
 }
 
-function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardError, enabledModules, currency, fmtMoney, navigate }) {
+function ClientDashboard({
+  tenantId,
+  tenantName,
+  dashboardSummary,
+  dashboardError,
+  enabledModules,
+  memberPermissions,
+  memberAccessLoading,
+  currency,
+  fmtMoney,
+  navigate
+}) {
+  const canView = (permission) => memberPermissions.includes(permission);
+  if (memberAccessLoading) {
+    return <div className="tenant-dashboard-error" role="status">Loading dashboard access…</div>;
+  }
+  if (!canView('dashboard.view')) {
+    const landingRoute = [
+      ['reports.view', 'reports'],
+      ['customers.view', 'customers'],
+      ['deals.view', 'deals'],
+      ['tasks.view', 'tasks'],
+      ['suppliers.view', 'suppliers'],
+      ['inventory.view', 'inventory'],
+      ['purchases.view', 'purchases'],
+      ['hotel.view', 'invoices'],
+      ['restaurant.view', 'invoices'],
+      ['billing.view', 'invoices'],
+      ['accounts.view', 'financial']
+    ].find(([permission]) => canView(permission))?.[1];
+    return landingRoute
+      ? <Navigate to={`/tenants/${tenantId}/${landingRoute}`} replace />
+      : <div className="tenant-dashboard-error" role="alert">Your assigned role does not include access to a workspace module. Ask the business owner to update your role.</div>;
+  }
   const financial = dashboardSummary?.financial;
   const monthlyPerformance = dashboardSummary?.monthlyPerformance || [];
   const revenue = Number(financial?.revenue || 0);
@@ -650,10 +851,10 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
     ? `${revenueLine} L${revenuePoints[revenuePoints.length - 1].x},140 L${revenuePoints[0].x},140 Z`
     : '';
   const cards = [
-    { label: 'Posted revenue', value: fmtMoney(financial?.revenue), icon: 'fa-solid fa-arrow-trend-up', tone: 'blue' },
-    { label: 'Pending payments', value: fmtMoney(financial?.pendingPayments), icon: 'fa-regular fa-clock', tone: 'cyan' },
-    { label: 'Total customers', value: dashboardSummary ? dashboardSummary.counts.customers : '—', icon: 'fa-solid fa-users', tone: 'amber' },
-    { label: 'Active products', value: dashboardSummary ? dashboardSummary.counts.activeProducts : '—', icon: 'fa-solid fa-box', tone: 'coral' },
+    { label: 'Posted revenue', value: fmtMoney(financial?.revenue), icon: 'fa-solid fa-arrow-trend-up', tone: 'blue', permission: 'billing.view' },
+    { label: 'Pending payments', value: fmtMoney(financial?.pendingPayments), icon: 'fa-regular fa-clock', tone: 'cyan', permission: 'billing.view' },
+    { label: 'Total customers', value: dashboardSummary ? dashboardSummary.counts.customers : '—', icon: 'fa-solid fa-users', tone: 'amber', permission: 'customers.view' },
+    { label: 'Active products', value: dashboardSummary ? dashboardSummary.counts.activeProducts : '—', icon: 'fa-solid fa-box', tone: 'coral', permission: 'inventory.view' },
   ];
 
   return (
@@ -665,14 +866,20 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
           <p className="client-dashboard-subtitle">A current snapshot of sales, cash flow, and operations.</p>
         </div>
         <div className="client-dashboard-actions">
-          {enabledModules.includes('inventory') && (
+          {enabledModules.includes('inventory') && canView('inventory.view') && (
             <button type="button" className="dashboard-action-soft" onClick={() => navigate(`/tenants/${tenantId}/inventory`)}>
               <i className="fa-solid fa-boxes-stacked" aria-hidden="true" /> Inventory
             </button>
           )}
-          {enabledModules.includes('billing') && (
+          {enabledModules.includes('billing') && canView('billing.view') && (
             <button type="button" className="dashboard-action-primary" onClick={() => navigate(`/tenants/${tenantId}/invoices`)}>
-              <i className="fa-solid fa-plus" aria-hidden="true" /> Sales &amp; invoices
+              <i className={enabledModules.includes('hotel') ? 'fa-solid fa-calendar-check' : 'fa-solid fa-plus'} aria-hidden="true" />
+              {enabledModules.includes('hotel') ? ' Hotel bookings' : ' Sales & invoices'}
+            </button>
+          )}
+          {enabledModules.includes('hotel') && canView('billing.view') && (
+            <button type="button" className="dashboard-action-soft" onClick={() => navigate(`/tenants/${tenantId}/invoices?view=invoices`)}>
+              <i className="fa-solid fa-file-invoice" aria-hidden="true" /> Invoices
             </button>
           )}
         </div>
@@ -681,7 +888,7 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
       {dashboardError && <div className="tenant-dashboard-error" role="alert">{dashboardError}</div>}
 
       <section className="client-kpi-grid" aria-label="Key performance indicators">
-        {cards.map((card) => (
+        {cards.filter((card) => canView(card.permission)).map((card) => (
           <article className={`client-kpi-card ${card.tone}`} key={card.label}>
             <div>
               <strong>{card.value}</strong>
@@ -692,7 +899,7 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
         ))}
       </section>
 
-      <section className="client-chart-grid">
+      {canView('billing.view') && <section className="client-chart-grid">
         <article className="client-dashboard-card collection-card">
           <div className="client-card-heading"><h2>Collection &amp; margin</h2></div>
           <div className="collection-donuts">
@@ -755,35 +962,35 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
             </div>
           </div>
         </article>
-      </section>
+      </section>}
 
-      <section className="client-highlight-grid" aria-label="Business highlights">
-        <article className="client-highlight-card highlight-blue">
+      {(canView('billing.view') || canView('inventory.view')) && <section className="client-highlight-grid" aria-label="Business highlights">
+        {canView('billing.view') && <article className="client-highlight-card highlight-blue">
           <div><span>Gross profit</span><button type="button" onClick={() => navigate(`/tenants/${tenantId}/financial`)}>View</button></div>
           <strong>{fmtMoney(financial?.grossProfit)}</strong>
           <small>{grossMargin}% margin on posted revenue</small>
-        </article>
-        <article className="client-highlight-card highlight-cyan">
+        </article>}
+        {canView('billing.view') && <article className="client-highlight-card highlight-cyan">
           <div><span>Cost of goods sold</span><button type="button" onClick={() => navigate(`/tenants/${tenantId}/reports`)}>View</button></div>
           <strong>{fmtMoney(financial?.costOfGoodsSold)}</strong>
           <small>{dashboardSummary ? `${dashboardSummary.counts.invoices} invoices recorded` : 'Loading invoice totals'}</small>
-        </article>
-        <article className="client-highlight-card highlight-teal">
+        </article>}
+        {canView('inventory.view') && <article className="client-highlight-card highlight-teal">
           <div><span>Low-stock alerts</span><button type="button" onClick={() => navigate(`/tenants/${tenantId}/inventory`)}>Action</button></div>
           <strong>{dashboardSummary ? `${dashboardSummary.alerts.lowStock} ${dashboardSummary.alerts.lowStock === 1 ? 'item' : 'items'}` : '—'}</strong>
           <small>At or below reorder level</small>
-        </article>
-      </section>
+        </article>}
+      </section>}
 
       <section className="client-bottom-grid">
-        <article className="client-volume-card">
+        {canView('billing.view') && <article className="client-volume-card">
           <div><strong>{dashboardSummary ? fmtMoney(monthlyVolume) : '—'}</strong><span>8-month sales volume</span></div>
           <svg viewBox="0 0 220 80" role="img" aria-label="Revenue trend over the last eight months">
             <polyline points={revenuePoints.map(({ x, y }) => `${x / 420 * 220} ${y / 150 * 80}`).join(' ')} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-        </article>
+        </article>}
 
-        <article className="client-dashboard-card client-overview-chart">
+        {canView('billing.view') && <article className="client-dashboard-card client-overview-chart">
           <div className="client-card-heading"><div><h2>Overview</h2><p>Posted revenue by month</p></div></div>
           <svg viewBox="0 0 420 150" preserveAspectRatio="none" role="img" aria-label="Posted revenue trend">
             <defs>
@@ -801,34 +1008,40 @@ function ClientDashboard({ tenantId, tenantName, dashboardSummary, dashboardErro
             ))}
           </svg>
           <div className="client-trend-labels">{monthlyPerformance.map((month) => <span key={month.key}>{month.label}</span>)}</div>
-        </article>
+        </article>}
 
-        <article className="client-dashboard-card client-records-card">
+        {[
+          ['Suppliers', dashboardSummary?.counts.suppliers, 'suppliers', 'suppliers.view'],
+          ['Expenses', dashboardSummary?.counts.expenses, 'expenses', 'accounts.view'],
+          ['Accounts', dashboardSummary?.counts.accounts, 'financial', 'accounts.view'],
+          ['Sales', dashboardSummary?.counts.invoices, 'invoices', 'billing.view'],
+          ['Purchases', dashboardSummary?.counts.purchases, 'purchases', 'purchases.view']
+        ].filter(([, , , permission]) => canView(permission)).length > 0 && <article className="client-dashboard-card client-records-card">
           <div className="client-card-heading"><div><h2>Workspace records</h2><p>Current records in this workspace</p></div></div>
           {[
-            ['Suppliers', dashboardSummary?.counts.suppliers, 'suppliers'],
-            ['Expenses', dashboardSummary?.counts.expenses, 'expenses'],
-            ['Accounts', dashboardSummary?.counts.accounts, 'financial'],
-            ['Sales', dashboardSummary?.counts.invoices, 'invoices'],
-            ['Purchases', dashboardSummary?.counts.purchases, 'purchases']
-          ].map(([label, count, route]) => (
+            ['Suppliers', dashboardSummary?.counts.suppliers, 'suppliers', 'suppliers.view'],
+            ['Expenses', dashboardSummary?.counts.expenses, 'expenses', 'accounts.view'],
+            ['Accounts', dashboardSummary?.counts.accounts, 'financial', 'accounts.view'],
+            ['Sales', dashboardSummary?.counts.invoices, 'invoices', 'billing.view'],
+            ['Purchases', dashboardSummary?.counts.purchases, 'purchases', 'purchases.view']
+          ].filter(([, , , permission]) => canView(permission)).map(([label, count, route]) => (
             <button type="button" className="client-record-row" key={label} onClick={() => navigate(`/tenants/${tenantId}/${route}`)}>
               <span>{label}</span><strong>{count ?? '—'}</strong>
             </button>
           ))}
-          <div className="client-availability-row">
+          {canView('billing.view') && <div className="client-availability-row">
             <span>Sales data</span>
             <span className={dashboardSummary?.availability.sales ? 'client-availability-pill available' : 'client-availability-pill'}>
               {dashboardSummary?.availability.sales ? 'Available' : 'No records'}
             </span>
-          </div>
-          <div className="client-availability-row">
+          </div>}
+          {canView('purchases.view') && <div className="client-availability-row">
             <span>Purchases data</span>
             <span className={dashboardSummary?.availability.purchases ? 'client-availability-pill available' : 'client-availability-pill'}>
               {dashboardSummary?.availability.purchases ? 'Available' : 'No records'}
             </span>
-          </div>
-        </article>
+          </div>}
+        </article>}
       </section>
     </div>
   );
@@ -850,11 +1063,11 @@ function Dashboard() {
   const [notifications, setNotifications] = useState([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState('');
-  const [profileOpen, setProfileOpen] = useState(false);
   const { tenantId } = useParams();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [tenantName, setTenantName] = useState('NexusBiz');
+  const [categoryId, setCategoryId] = useState('');
   const [brandingState, setBrandingState] = useState({ tenantId: null, branding: null });
   const branding = tenantId
     ? brandingState.tenantId === tenantId
@@ -864,6 +1077,7 @@ function Dashboard() {
   const [enabledModules, setEnabledModules] = useState([]);
   const [dashboardSummary, setDashboardSummary] = useState(null);
   const [dashboardError, setDashboardError] = useState('');
+  const [memberAccess, setMemberAccess] = useState({ permissions: [], isBusinessOwner: false, loading: Boolean(tenantId) });
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
 
   useEffect(() => {
@@ -891,18 +1105,39 @@ function Dashboard() {
   };
 
   useEffect(() => {
-    if (!tenantId) return;
+    if (!tenantId) {
+      setMemberAccess({ permissions: [], isBusinessOwner: false, loading: false });
+      return undefined;
+    }
 
     let active = true;
     const cachedBranding = getCachedWorkspaceBranding(tenantId);
     setBrandingState({ tenantId, branding: cachedBranding });
     setTenantName(cachedBranding?.appName || tenantId);
+    setCategoryId('');
     setEnabledModules([]);
     setDashboardSummary(null);
     setDashboardError('');
+    setMemberAccess({ permissions: [], isBusinessOwner: false, loading: true });
 
+    api.get(`/tenants/${tenantId}/users/me`)
+      .then(({ data }) => {
+        if (!active) return;
+        setMemberAccess({
+          permissions: data.permissions || [],
+          isBusinessOwner: Boolean(data.isBusinessOwner),
+          loading: false
+        });
+      })
+      .catch((cause) => {
+        if (active) {
+          setMemberAccess({ permissions: [], isBusinessOwner: false, loading: false });
+          setDashboardError(cause.response?.data?.error?.message || cause.message || 'Workspace permissions unavailable.');
+        }
+      });
     getOnboarding(tenantId).then((configuration) => {
       if (!active) return;
+      setCategoryId(configuration.categoryId || '');
       setTenantName(configuration.branding?.appName || configuration.profile?.name || tenantId);
       const nextBranding = configuration.branding || null;
       cacheWorkspaceBranding(tenantId, nextBranding);
@@ -1067,9 +1302,6 @@ function Dashboard() {
   const seg2 = totalVolume > 0 ? (pendingVal / totalVolume) * circumference : circumference * 0.25;
   const seg3 = totalVolume > 0 ? (expenseVal / totalVolume) * circumference : circumference * 0.18;
 
-  const userDisplayName = user?.displayName || user?.email?.split('@')[0] || 'Workspace User';
-  const userInitials = userDisplayName.slice(0, 2).toUpperCase();
-
   return (
     <div className="page">
       <div
@@ -1083,6 +1315,9 @@ function Dashboard() {
         <Sidebar
           tenantId={tenantId}
           enabledModules={enabledModules}
+          memberPermissions={memberAccess.permissions}
+          isBusinessOwner={memberAccess.isBusinessOwner}
+          categoryId={categoryId}
           branding={branding}
           tenantName={tenantName}
           collapsed={sidebarCollapsed}
@@ -1116,9 +1351,9 @@ function Dashboard() {
                 />
                 {tenantId && (
                   <div className="search-quick-tags">
-                    <button type="button" onClick={() => navigate(`/tenants/${tenantId}/customers`)}>Customers</button>
-                    <button type="button" onClick={() => navigate(`/tenants/${tenantId}/inventory`)}>Inventory</button>
-                    <button type="button" onClick={() => navigate(`/tenants/${tenantId}/invoices`)}>Invoices</button>
+                    {memberAccess.permissions.includes('customers.view') && <button type="button" onClick={() => navigate(`/tenants/${tenantId}/customers`)}>Customers</button>}
+                    {memberAccess.permissions.includes('inventory.view') && <button type="button" onClick={() => navigate(`/tenants/${tenantId}/inventory`)}>Inventory</button>}
+                    {memberAccess.permissions.includes('billing.view') && <button type="button" onClick={() => navigate(`/tenants/${tenantId}/invoices`)}>Invoices</button>}
                   </div>
                 )}
               </div>
@@ -1140,7 +1375,7 @@ function Dashboard() {
             </div>
 
             <div className="top-actions">
-              <button
+              {(memberAccess.permissions.includes('tasks.view') || memberAccess.permissions.includes('inventory.view')) && <button
                 type="button"
                 className="ink-circle notification"
                 aria-label="Notifications"
@@ -1148,32 +1383,13 @@ function Dashboard() {
                 onClick={() => {
                   setNotificationsOpen((open) => !open);
                   setSearchOpen(false);
-                  setProfileOpen(false);
                 }}
               >
                 <Icon name="bell" />
                 {notifications.length > 0 && <span className="ink-badge">{notifications.length}</span>}
-              </button>
+              </button>}
 
               {isPlatformAdmin && <ThemeSwitcher />}
-
-              <button
-                type="button"
-                className="profile-pill-btn"
-                aria-expanded={profileOpen}
-                onClick={() => {
-                  setProfileOpen((open) => !open);
-                  setSearchOpen(false);
-                  setNotificationsOpen(false);
-                }}
-              >
-                <span className="profile-pill-avatar">{userInitials}</span>
-                <span className="profile-pill-text">
-                  <strong>{userDisplayName}</strong>
-                  <small>{tenantId ? 'Workspace Member' : 'Platform User'}</small>
-                </span>
-                <i className="fa-solid fa-chevron-down profile-pill-caret" aria-hidden="true" />
-              </button>
 
               {notificationsOpen && (
                 <div className="top-popover notifications-popover">
@@ -1190,17 +1406,6 @@ function Dashboard() {
                 </div>
               )}
 
-              {profileOpen && (
-                <div className="top-popover profile-popover">
-                  <strong>{user?.displayName || 'Your account'}</strong>
-                  <small>{user?.email || 'Signed in user'}</small>
-                  {tenantId && <button type="button" onClick={() => navigate('/workspaces')}>Switch workspace</button>}
-                  <button type="button" onClick={async () => {
-                    await logout();
-                    navigate('/login');
-                  }}>Log out</button>
-                </div>
-              )}
             </div>
           </header>
 
@@ -1233,6 +1438,8 @@ function Dashboard() {
                 dashboardSummary={dashboardSummary}
                 dashboardError={dashboardError}
                 enabledModules={enabledModules}
+                memberPermissions={memberAccess.permissions}
+                memberAccessLoading={memberAccess.loading}
                 currency={currency}
                 fmtMoney={fmtMoney}
                 navigate={navigate}
@@ -1334,7 +1541,7 @@ export default function App() {
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="inventory" element={<Inventory />} />
           <Route path="purchases" element={<Purchases />} />
-          <Route path="invoices" element={<Invoices />} />
+          <Route path="invoices" element={<SalesWorkspace />} />
           <Route path="payments" element={<Payments />} />
           <Route path="expenses" element={<Expenses />} />
           <Route path="returns" element={<SalesReturns />} />
@@ -1342,6 +1549,7 @@ export default function App() {
           <Route path="supplier-payments" element={<SupplierPayments />} />
           <Route path="financial" element={<FinancialManagement />} />
           <Route path="industry" element={<IndustryWorkspace />} />
+          <Route path="custom-fields" element={<CustomFieldsSettings />} />
         </Route>
       </Route>
       <Route element={<RequireAuth />}>

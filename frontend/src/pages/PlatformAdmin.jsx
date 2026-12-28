@@ -577,7 +577,7 @@ export default function PlatformAdmin() {
               </div>
               <form className="platform-provision-form" onSubmit={provisionWorkspace}>
                 <label>Business name<input required minLength="2" maxLength="120" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-                <label>Workspace ID<input required pattern="[a-z0-9][a-z0-9-]{2,127}" placeholder="e.g. sharma-jewellery" value={form.tenantId} onChange={(event) => setForm({ ...form, tenantId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
+                <label>Workspace ID<input required pattern="[a-z0-9][a-z0-9\-]{2,127}" placeholder="e.g. sharma-jewellery" value={form.tenantId} onChange={(event) => setForm({ ...form, tenantId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
                 <label>Client owner email<input required type="email" value={form.ownerEmail} onChange={(event) => setForm({ ...form, ownerEmail: event.target.value })} /></label>
                 <label>Business category
                   <select value={form.categoryId} onChange={(event) => setForm({ ...form, categoryId: event.target.value })}>

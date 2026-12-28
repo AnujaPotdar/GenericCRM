@@ -8,6 +8,7 @@ import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { industryCatalog } from '../modules/industries.js';
 import { calculateInvoiceItems } from '../modules/taxCalculation.js';
 import { roundMoney } from '../modules/inventoryCosting.js';
+import { calculatePrice } from '../modules/pricingEngine.js';
 import { canTransitionRestaurantOrder } from '../modules/restaurantOrders.js';
 
 const router = Router();
@@ -90,6 +91,7 @@ router.post('/tenants/:tenantId/restaurant/orders', guarded, requirePermission('
   const tableNumber = typeof body.tableNumber === 'string' ? body.tableNumber.trim() : '';
   const customerId = typeof body.customerId === 'string' ? body.customerId.trim() : '';
   const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+  const discountPercent = body.discountPercent === undefined || body.discountPercent === '' ? 0 : Number(body.discountPercent);
   const items = Array.isArray(body.items) ? body.items : [];
   const validItems = items.length > 0 && items.length <= 30 && items.every((item) =>
     item && typeof item.productId === 'string' && item.productId.length > 0 &&
@@ -100,6 +102,7 @@ router.post('/tenants/:tenantId/restaurant/orders', guarded, requirePermission('
   if (!['dine-in', 'takeaway', 'delivery'].includes(orderType) ||
       (orderType === 'dine-in' && (tableNumber.length < 1 || tableNumber.length > 30)) ||
       tableNumber.length > 30 || notes.length > 500 || !validItems ||
+      !Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100 ||
       (body.customerId !== undefined && typeof body.customerId !== 'string')) {
     return res.status(400).json({
       error: { code: 'INVALID_RESTAURANT_ORDER', message: 'Choose an order type and provide valid menu items; dine-in orders require a table number.' }
@@ -111,9 +114,13 @@ router.post('/tenants/:tenantId/restaurant/orders', guarded, requirePermission('
   const orderRef = tenantRef.collection('restaurantOrders').doc();
   const productIds = [...new Set(items.map((item) => item.productId))];
   const productsRef = tenantRef.collection('products');
+  const pricingRef = tenantRef.collection('config').doc('pricing');
   let createdOrder;
   await db.runTransaction(async (transaction) => {
-    const productSnapshots = await Promise.all(productIds.map((id) => transaction.get(productsRef.doc(id))));
+    const [productSnapshots, pricingSnapshot] = await Promise.all([
+      Promise.all(productIds.map((id) => transaction.get(productsRef.doc(id)))),
+      transaction.get(pricingRef)
+    ]);
     const productsById = new Map(productSnapshots.map((snapshot) => [snapshot.id, snapshot]));
     for (const snapshot of productSnapshots) {
       if (!snapshot.exists || snapshot.data().status === 'inactive') {
@@ -134,16 +141,28 @@ router.post('/tenants/:tenantId/restaurant/orders', guarded, requirePermission('
       }
     }
 
+    const configuration = pricingSnapshot.exists && pricingSnapshot.data()?.categoryId === 'restaurant'
+      ? pricingSnapshot.data()?.configuration || {}
+      : {};
     const orderItems = items.map((item) => {
       const product = productsById.get(item.productId).data();
       const quantity = Number(item.quantity);
-      const unitPrice = roundMoney(Number(product.price || 0));
+      const price = calculatePrice('restaurant', {
+        quantity,
+        unitPrice: Number(product.price || 0),
+        variant: item.variant,
+        discountPercent
+      }, { configuration });
+      const unitPrice = price.unitPrice;
       return {
         productId: item.productId,
         name: product.name,
         quantity,
         unitPrice,
-        lineTotal: roundMoney(quantity * unitPrice),
+        discountAmount: price.discountAmount,
+        lineTotal: roundMoney(quantity * unitPrice - price.discountAmount),
+        pricingSnapshot: price.pricingSnapshot,
+        variant: price.pricingSnapshot.variant || null,
         notes: typeof item.notes === 'string' ? item.notes.trim() : ''
       };
     });
@@ -153,6 +172,7 @@ router.post('/tenants/:tenantId/restaurant/orders', guarded, requirePermission('
       customerId,
       items: orderItems,
       total: roundMoney(orderItems.reduce((sum, item) => sum + item.lineTotal, 0)),
+      pricingStrategy: 'menu',
       notes,
       status: 'queued',
       createdAt: serverTimestamp(),
@@ -257,10 +277,14 @@ router.post('/tenants/:tenantId/restaurant/orders/:orderId/invoice', guarded, re
       ? taxSettingsSnapshot.data()
       : { mode: 'exclusive', rates: [], defaultRateId: '' };
     const items = calculateInvoiceItems(order.items.map((item) => ({
+      itemType: 'product',
       productId: item.productId,
       description: item.name,
       quantity: Number(item.quantity),
-      unitPrice: Number(item.unitPrice)
+      unitPrice: Number(item.unitPrice),
+      discountAmount: Number(item.discountAmount || 0),
+      pricingSnapshot: item.pricingSnapshot,
+      ...(item.variant ? { variant: item.variant } : {})
     })), taxSettings);
     const subtotal = roundMoney(items.reduce((sum, item) => sum + item.subtotal, 0));
     const taxTotal = roundMoney(items.reduce((sum, item) => sum + item.taxAmount, 0));
@@ -271,6 +295,7 @@ router.post('/tenants/:tenantId/restaurant/orders/:orderId/invoice', guarded, re
       customerName: customerSnapshot.data().name || '',
       restaurantOrderId: orderRef.id,
       items,
+      pricingStrategy: 'menu',
       subtotal,
       taxTotal,
       taxMode: taxSettings.mode === 'inclusive' ? 'inclusive' : 'exclusive',

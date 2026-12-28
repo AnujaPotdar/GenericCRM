@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 export default function Payments() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'payments');
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [form, setForm] = useState({ invoiceId: '', amount: '', method: 'cash', reference: '' });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -43,9 +46,11 @@ export default function Payments() {
     try {
       await api.post(`/tenants/${tenantId}/payments`, {
         ...form,
-        amount: Number(form.amount)
+        amount: Number(form.amount),
+        customFields: customValues
       });
       setForm({ invoiceId: '', amount: '', method: 'cash', reference: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -74,6 +79,7 @@ export default function Payments() {
           <option value="other">Other</option>
         </select>
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button>Record payment</button>
       </form>
       {error && <p className="setup-error">{error}</p>}
@@ -87,6 +93,13 @@ export default function Payments() {
             <span>{payment.method}</span>
             <span>{payment.reference || '—'}</span>
             <span className="stage">{payment.status}</span>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="payments"
+              record={payment}
+              fields={customFields}
+              onSaved={(values) => setPayments((current) => current.map((item) => item.id === payment.id ? { ...item, customFields: values } : item))}
+            />
           </div>
         ))}
         {!loading && payments.length === 0 && <div className="customer-empty">No payments found.</div>}

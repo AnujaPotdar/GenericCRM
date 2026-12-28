@@ -5,6 +5,7 @@ import { requireTenantMembership } from '../middleware/tenantMembership.js';
 import { requirePermission } from '../middleware/requirePermission.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -39,6 +40,7 @@ router.get('/tenants/:tenantId/deals', guarded, requirePermission('deals.view'),
 
 router.post('/tenants/:tenantId/deals', guarded, requirePermission('deals.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'deals', body.customFields, {}, { applyDefaults: true });
   const title = cleanText(body.title, 160);
   const customerId = cleanText(body.customerId, 128);
   const value = Number(body.value);
@@ -78,6 +80,7 @@ router.post('/tenants/:tenantId/deals', guarded, requirePermission('deals.manage
       probability: dealStages[stage],
       expectedCloseDate,
       notes: cleanText(body.notes, 2000),
+      customFields,
       createdBy: req.auth.uid,
       updatedBy: req.auth.uid,
       createdAt: serverTimestamp(),
@@ -125,6 +128,7 @@ router.get('/tenants/:tenantId/tasks', guarded, requirePermission('tasks.view'),
 
 router.post('/tenants/:tenantId/tasks', guarded, requirePermission('tasks.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'tasks', body.customFields, {}, { applyDefaults: true });
   const title = cleanText(body.title, 160);
   const customerId = cleanText(body.customerId, 128);
   const dealId = cleanText(body.dealId, 128);
@@ -170,6 +174,7 @@ router.post('/tenants/:tenantId/tasks', guarded, requirePermission('tasks.manage
       dueDate,
       priority,
       status: 'open',
+      customFields,
       assignedTo: req.auth.uid,
       createdBy: req.auth.uid,
       updatedBy: req.auth.uid,

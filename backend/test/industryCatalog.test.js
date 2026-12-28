@@ -10,5 +10,6 @@ test('industry catalog covers configured categories', () => {
 
 test('core industries declare required modules', () => {
   assert.ok(industryCatalog.jewellery.requiredModules.includes('inventory'));
-  assert.ok(industryCatalog.hotel.requiredModules.includes('accounts'));
+  assert.ok(industryCatalog.hotel.requiredModules.includes('billing'));
+  assert.ok(!industryCatalog.hotel.requiredModules.includes('inventory'));
 });

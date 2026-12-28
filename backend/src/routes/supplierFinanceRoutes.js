@@ -6,6 +6,7 @@ import { requirePermission } from '../middleware/requirePermission.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { postJournalEntryInTransaction, systemLedgerAccounts } from '../modules/ledgerPosting.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -28,6 +29,7 @@ router.get('/tenants/:tenantId/supplier-credit-applications', guarded, requirePe
 
 router.post('/tenants/:tenantId/supplier-payments', guarded, requirePermission('purchases.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'supplier-payments', body.customFields, {}, { applyDefaults: true });
   const purchaseId = typeof body.purchaseId === 'string' ? body.purchaseId : '';
   const amount = roundMoney(body.amount);
   const method = typeof body.method === 'string' ? body.method : '';
@@ -109,6 +111,7 @@ router.post('/tenants/:tenantId/supplier-payments', guarded, requirePermission('
       amount,
       method,
       reference,
+      customFields,
       journalEntryId,
       status: 'posted',
       createdBy: req.auth.uid

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, CustomFieldValues, useCustomFieldDefinitions } from '../components/CustomFields';
 
 function defaultDueDate() {
   const date = new Date();
@@ -8,8 +9,9 @@ function defaultDueDate() {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-export default function Invoices() {
+export default function Invoices({ categoryId = 'general', pricingConfig = {}, readOnly = false }) {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'invoices');
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
@@ -17,7 +19,13 @@ export default function Invoices() {
   const [businessProfile, setBusinessProfile] = useState({});
   const [branding, setBranding] = useState({});
   const [selectedInvoice, setSelectedInvoice] = useState(null);
-  const [form, setForm] = useState({ customerId: '', productId: '', quantity: '1', unitPrice: '', taxRateId: '', reference: '', dueDate: defaultDueDate() });
+  const [form, setForm] = useState({
+    customerId: '', productId: '', quantity: '1', unitPrice: '', taxRateId: '', reference: '', dueDate: defaultDueDate(),
+    discountPercent: '0', variant: {},
+    metalType: 'gold', purity: '100', grossWeight: '', netWeight: '',
+    makingCharge: '0', wastagePercent: '0', stoneCharge: '0'
+  });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -27,9 +35,9 @@ export default function Invoices() {
       const [invoiceResponse, customerResponse, productResponse, taxResponse, onboardingResponse] = await Promise.all([
         api.get(`/tenants/${tenantId}/invoices`),
         api.get(`/tenants/${tenantId}/customers`),
-        api.get(`/tenants/${tenantId}/products`),
-        api.get(`/tenants/${tenantId}/tax-settings`),
-        api.get(`/tenants/${tenantId}/onboarding`)
+        readOnly ? Promise.resolve({ data: { products: [] } }) : api.get(`/tenants/${tenantId}/products`),
+        readOnly ? Promise.resolve({ data: { taxSettings: { mode: 'exclusive', rates: [], defaultRateId: '' } } }) : api.get(`/tenants/${tenantId}/tax-settings`),
+        readOnly ? Promise.resolve({ data: { profile: {}, branding: {} } }) : api.get(`/tenants/${tenantId}/onboarding`)
       ]);
       setInvoices(invoiceResponse.data.invoices);
       setCustomers(customerResponse.data.customers);
@@ -58,10 +66,26 @@ export default function Invoices() {
         customerId: form.customerId,
         reference: form.reference,
         dueDate: form.dueDate,
+        customFields: customValues,
         items: [{
           productId: form.productId,
           quantity: Number(form.quantity),
-          unitPrice: Number(form.unitPrice),
+          ...(categoryId === 'jewellery'
+            ? {
+              metalType: form.metalType,
+              purity: Number(form.purity),
+              grossWeight: Number(form.grossWeight),
+              netWeight: Number(form.netWeight),
+              makingCharge: Number(form.makingCharge),
+              wastagePercent: Number(form.wastagePercent),
+              stoneCharge: Number(form.stoneCharge),
+              discountPercent: Number(form.discountPercent)
+            }
+            : {
+              unitPrice: Number(form.unitPrice),
+              discountPercent: Number(form.discountPercent),
+              variant: form.variant
+            }),
           taxRateId: form.taxRateId
         }]
       });
@@ -72,8 +96,18 @@ export default function Invoices() {
         unitPrice: '',
         taxRateId: taxSettings.defaultRateId || '',
         reference: '',
-        dueDate: defaultDueDate()
+        dueDate: defaultDueDate(),
+        discountPercent: '0',
+        variant: {},
+        metalType: 'gold',
+        purity: '100',
+        grossWeight: '',
+        netWeight: '',
+        makingCharge: '0',
+        wastagePercent: '0',
+        stoneCharge: '0'
       });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -121,22 +155,78 @@ export default function Invoices() {
       || 'Product unavailable';
   }
 
+  function pricingDetails(item) {
+    const snapshot = item.pricingSnapshot || {};
+    if (snapshot.strategy === 'weight-rate') {
+      return `${snapshot.metalType} · ${snapshot.purity}% purity · gross ${snapshot.grossWeight}g / net ${snapshot.netWeight}g · rate ${Number(snapshot.metalRatePerGram).toFixed(2)}/g · making ${Number(snapshot.makingChargeAmount).toFixed(2)} · wastage ${Number(snapshot.wastageCharge).toFixed(2)} · stones ${Number(snapshot.stoneCharge).toFixed(2)}`;
+    }
+    if (snapshot.strategy === 'booking-duration') {
+      const services = (snapshot.services || []).map((service) => service.name).join(', ');
+      return `${snapshot.checkIn} to ${snapshot.checkOut} · ${snapshot.nights} nights${services ? ` · ${services}` : ''}`;
+    }
+    const variant = snapshot.variant && Object.entries(snapshot.variant).map(([key, value]) => `${key}: ${value}`).join(', ');
+    if (snapshot.strategy === 'menu' && snapshot.serviceChargePercent) {
+      return [variant, `service charge ${snapshot.serviceChargePercent}% (${Number(snapshot.serviceChargeTotal || 0).toFixed(2)})`].filter(Boolean).join(' · ');
+    }
+    return variant || '';
+  }
+
+  const metalRates = pricingConfig.metalRates || {};
+  const availableMetals = Object.entries(metalRates).filter(([, rate]) => Number(rate) > 0);
+
+  useEffect(() => {
+    if (categoryId === 'jewellery' && availableMetals.length > 0 &&
+        !availableMetals.some(([metal]) => metal === form.metalType)) {
+      setForm((current) => ({ ...current, metalType: availableMetals[0][0] }));
+    }
+  }, [categoryId, pricingConfig, form.metalType]);
+
   return (
     <main className="module-page invoice-page">
       <p className="eyebrow">Sales module</p>
-      <h1>Sales & Invoices · {tenantId}</h1>
-      <Link className="tax-settings-link" to={`/tenants/${tenantId}/taxes`}>Configure tax rates</Link>
-      <form className="invoice-form" onSubmit={createDraft}>
+      <h1>{readOnly ? 'Hotel Invoices' : 'Sales & Invoices'} · {tenantId}</h1>
+      {readOnly && categoryId === 'hotel' && <p className="tax-mode-note">Hotel invoices are created from checked-out bookings and preserve the stay dates, nights, room rates, services, discounts, and taxes used for the bill.</p>}
+      {!readOnly && <Link className="tax-settings-link" to={`/tenants/${tenantId}/taxes`}>Configure tax rates</Link>}
+      {!readOnly && <form className="invoice-form" onSubmit={createDraft}>
         <select required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
           <option value="">Customer</option>
           {customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
         </select>
-        <select required value={form.productId} onChange={(event) => setForm({ ...form, productId: event.target.value })}>
+        <select required value={form.productId} onChange={(event) => {
+          const productId = event.target.value;
+          const product = products.find((item) => item.id === productId);
+          setForm({ ...form, productId, unitPrice: product ? String(product.price) : '' });
+        }}>
           <option value="">Product</option>
           {products.map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
         </select>
         <input required type="number" min="0.01" step="0.01" placeholder="Quantity" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} />
-        <input required type="number" min="0" step="0.01" placeholder="Unit price" value={form.unitPrice} onChange={(event) => setForm({ ...form, unitPrice: event.target.value })} />
+        {categoryId === 'jewellery' ? (
+          <>
+            <label>Metal<select required value={form.metalType} onChange={(event) => setForm({ ...form, metalType: event.target.value })}>
+              {availableMetals.map(([metal, rate]) => <option value={metal} key={metal}>{metal} · {Number(rate).toFixed(2)} / g</option>)}
+            </select></label>
+            <input required type="number" min="0.01" max="100" step="0.01" placeholder="Purity (%)" value={form.purity} onChange={(event) => setForm({ ...form, purity: event.target.value })} />
+            <input required type="number" min="0.001" step="0.001" placeholder="Gross weight (g)" value={form.grossWeight} onChange={(event) => setForm({ ...form, grossWeight: event.target.value })} />
+            <input required type="number" min="0.001" step="0.001" placeholder="Net weight (g)" value={form.netWeight} onChange={(event) => setForm({ ...form, netWeight: event.target.value })} />
+            <input type="number" min="0" step="0.01" placeholder={`Making charge${pricingConfig.makingChargeMode === 'percentage' ? ' (%)' : ''}`} value={form.makingCharge} onChange={(event) => setForm({ ...form, makingCharge: event.target.value })} />
+            <input type="number" min="0" max="100" step="0.01" placeholder="Wastage (%)" value={form.wastagePercent} onChange={(event) => setForm({ ...form, wastagePercent: event.target.value })} />
+            <input type="number" min="0" step="0.01" placeholder="Stone charge" value={form.stoneCharge} onChange={(event) => setForm({ ...form, stoneCharge: event.target.value })} />
+            <input type="number" min="0" max="100" step="0.01" placeholder="Discount (%)" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} />
+            {availableMetals.length === 0 && <p className="setup-error">Configure a positive metal rate in Industry settings before creating jewellery invoices.</p>}
+          </>
+        ) : (
+          <>
+            <input required readOnly type="number" min="0" step="0.01" placeholder="Selling price" value={form.unitPrice} />
+            {(pricingConfig.variantAttributes || []).map((attribute) => (
+              <input key={attribute} placeholder={attribute[0].toUpperCase() + attribute.slice(1)} value={form.variant[attribute] || ''} onChange={(event) => setForm({
+                ...form,
+                variant: { ...form.variant, [attribute]: event.target.value }
+              })} />
+            ))}
+            <input type="number" min="0" max="100" step="0.01" placeholder="Discount (%)" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} />
+          </>
+        )}
         <select value={form.taxRateId} onChange={(event) => setForm({ ...form, taxRateId: event.target.value })}>
           <option value="">No tax</option>
           {taxSettings.rates.filter((rate) => rate.active).map((rate) => (
@@ -145,12 +235,13 @@ export default function Invoices() {
         </select>
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
         <input required type="date" aria-label="Due date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} />
-        <button>Create draft</button>
-      </form>
-      <p className="tax-mode-note">
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
+        <button disabled={categoryId === 'jewellery' && availableMetals.length === 0}>Create draft</button>
+      </form>}
+      {!readOnly && <p className="tax-mode-note">
         Prices are {taxSettings.mode === 'inclusive' ? 'tax-inclusive' : 'tax-exclusive'}.
         {taxSettings.defaultRateId ? ' The default rate is preselected.' : ' No tax is applied by default.'}
-      </p>
+      </p>}
       {error && <p className="setup-error">{error}</p>}
       {loading && <p className="customer-loading">Loading invoices…</p>}
       <div className="purchase-table">
@@ -168,6 +259,16 @@ export default function Invoices() {
               {invoice.status === 'draft' && <button className="invoice-post-button" onClick={() => postInvoice(invoice.id)}>Post</button>}
               <button className="invoice-post-button" onClick={() => setSelectedInvoice(invoice)}>Preview / Print</button>
             </span>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="invoices"
+              record={invoice}
+              fields={customFields}
+              onSaved={(values) => {
+                setInvoices((current) => current.map((item) => item.id === invoice.id ? { ...item, customFields: values } : item));
+                setSelectedInvoice((current) => current?.id === invoice.id ? { ...current, customFields: values } : current);
+              }}
+            />
           </div>
         ))}
         {!loading && invoices.length === 0 && <div className="customer-empty">No invoices found.</div>}
@@ -198,6 +299,7 @@ export default function Invoices() {
               <small>Bill to</small>
               <strong>{getCustomerName(selectedInvoice)}</strong>
             </section>
+            <CustomFieldValues fields={customFields} values={selectedInvoice.customFields} />
             <div className="invoice-document-table">
               <div className="invoice-document-line invoice-document-head">
                 <span>Item</span><span>Qty</span><span>Unit price</span><span>Tax</span><span>Amount</span>
@@ -206,7 +308,7 @@ export default function Invoices() {
                 const values = lineValues(item);
                 return (
                   <div className="invoice-document-line" key={`${item.productId}-${index}`}>
-                    <span>{getProductName(item)}</span>
+                    <span>{getProductName(item)}{pricingDetails(item) && <small className="invoice-pricing-details">{pricingDetails(item)}</small>}</span>
                     <span>{Number(item.quantity)}</span>
                     <span>{Number(item.unitPrice || 0).toFixed(2)}</span>
                     <span>{values.taxAmount.toFixed(2)}{item.taxName ? ` · ${item.taxName}` : ''}</span>

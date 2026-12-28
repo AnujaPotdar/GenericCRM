@@ -1,0 +1,355 @@
+.employee-management {
+  max-width: 1240px;
+}
+
+.employee-page-heading,
+.employee-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.employee-page-heading {
+  margin-bottom: 22px;
+}
+
+.employee-page-heading h1,
+.employee-panel-heading h2 {
+  margin: 0;
+}
+
+.employee-page-heading p,
+.employee-panel-heading p {
+  margin: 6px 0 0;
+  color: var(--muted, #77746f);
+  font-size: 12px;
+}
+
+.employee-primary-button,
+.employee-secondary-button,
+.employee-danger-button,
+.employee-text-button {
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.employee-primary-button {
+  border: 1px solid var(--ink, #201917);
+  background: var(--ink, #201917);
+  color: #fff;
+}
+
+.employee-secondary-button {
+  border: 1px solid var(--border, #dfded8);
+  background: var(--surface, #fff);
+  color: var(--text, #201917);
+}
+
+.employee-danger-button {
+  border: 1px solid #e8c8c7;
+  background: #fff8f7;
+  color: #a33532;
+}
+
+.employee-text-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted, #77746f);
+}
+
+.employee-primary-button:disabled,
+.employee-secondary-button:disabled,
+.employee-danger-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.employee-message {
+  margin: 12px 0;
+}
+
+.employee-form-panel,
+.employee-table-panel,
+.employee-role-panel {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1px solid var(--border, #e3e2dd);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow, 0 8px 28px rgba(24, 32, 28, .06));
+}
+
+.employee-form-panel .employee-panel-heading,
+.employee-table-panel .employee-panel-heading,
+.employee-role-panel .employee-panel-heading {
+  margin-bottom: 16px;
+}
+
+.employee-form,
+.employee-role-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.employee-form label,
+.employee-role-form > label {
+  display: grid;
+  gap: 6px;
+  color: var(--text, #201917);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.employee-form input,
+.employee-form select,
+.employee-form textarea,
+.employee-role-form input:not([type="checkbox"]),
+.employee-filters input,
+.employee-filters select,
+.employee-role-cell select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border, #dcdbd5);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--text, #201917);
+  padding: 9px 10px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.employee-form textarea {
+  resize: vertical;
+}
+
+.employee-details-field,
+.employee-form-actions {
+  grid-column: 1 / -1;
+}
+
+.employee-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.employee-inline-note,
+.employee-empty {
+  margin: 12px 0 0;
+  color: var(--muted, #77746f);
+  font-size: 12px;
+}
+
+.employee-filters {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 440px);
+}
+
+.employee-filters input {
+  flex: 1;
+}
+
+.employee-filters select {
+  width: auto;
+}
+
+.employee-table-wrap {
+  overflow-x: auto;
+}
+
+.employee-table {
+  display: grid;
+  grid-template-columns: minmax(130px, 1.1fr) minmax(150px, 1.2fr) minmax(130px, .9fr) minmax(125px, .8fr) minmax(240px, 1.7fr);
+  gap: 14px;
+  align-items: center;
+  min-width: 850px;
+}
+
+.employee-table-header {
+  min-height: 38px;
+  color: var(--muted, #77746f);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.employee-row {
+  min-height: 68px;
+  border-top: 1px solid var(--border, #efeee9);
+  font-size: 12px;
+}
+
+.employee-name-cell,
+.employee-contact-cell,
+.employee-role-row > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.employee-name-cell strong,
+.employee-contact-cell span {
+  overflow-wrap: anywhere;
+}
+
+.employee-name-cell small,
+.employee-contact-cell small,
+.employee-role-row small {
+  color: var(--muted, #77746f);
+  font-size: 11px;
+}
+
+.employee-role-cell select {
+  max-width: 180px;
+}
+
+.employee-status {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: #f1f5f1;
+  color: #386c48;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.employee-status.pending {
+  background: #fff6df;
+  color: #8a6520;
+}
+
+.employee-status.expired,
+.employee-status.deactivated {
+  background: #fbeeed;
+  color: #a3443e;
+}
+
+.employee-status.cancelled {
+  background: #f1f0ed;
+  color: #68645f;
+}
+
+.employee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.employee-actions button {
+  padding: 7px 9px;
+  font-size: 10px;
+}
+
+.employee-delivery {
+  color: var(--muted, #77746f);
+  font-size: 10px;
+}
+
+.employee-delivery.failed {
+  color: #a33532;
+}
+
+.employee-role-form {
+  margin: 14px 0 20px;
+}
+
+.employee-role-form fieldset {
+  grid-column: 1 / -1;
+  border: 1px solid var(--border, #e3e2dd);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.employee-role-form legend {
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.employee-select-all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--text, #201917);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.employee-select-all input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink, #201917);
+}
+
+.employee-permission-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 14px;
+}
+
+.employee-permission-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text, #201917);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.employee-role-list {
+  display: grid;
+}
+
+.employee-role-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  border-top: 1px solid var(--border, #efeee9);
+}
+
+.employee-role-row > div {
+  display: grid;
+  gap: 2px;
+}
+
+@media (max-width: 720px) {
+  .employee-page-heading,
+  .employee-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .employee-form,
+  .employee-role-form {
+    grid-template-columns: 1fr;
+  }
+
+  .employee-details-field,
+  .employee-form-actions,
+  .employee-role-form fieldset {
+    grid-column: 1;
+  }
+
+  .employee-filters {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .employee-filters select {
+    width: 100%;
+  }
+}

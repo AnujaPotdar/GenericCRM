@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 export default function Inventory() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'inventory');
   const [products, setProducts] = useState([]);
   const [stock, setStock] = useState({});
   const [stockCounts, setStockCounts] = useState([]);
   const [form, setForm] = useState({ name: '', sku: '', category: '', price: '', averageCost: '', quantity: '', reorderLevel: '' });
+  const [customValues, setCustomValues] = useState({});
   const [countLine, setCountLine] = useState({ productId: '', countedQuantity: '' });
   const [countItems, setCountItems] = useState([]);
   const [countReason, setCountReason] = useState('');
@@ -43,9 +46,11 @@ export default function Inventory() {
         price: Number(form.price),
         averageCost: Number(form.averageCost),
         quantity: Number(form.quantity),
-        reorderLevel: Number(form.reorderLevel)
+        reorderLevel: Number(form.reorderLevel),
+        customFields: customValues
       });
       setForm({ name: '', sku: '', category: '', price: '', averageCost: '', quantity: '', reorderLevel: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -139,6 +144,7 @@ export default function Inventory() {
         <input required type="number" min="0" step="0.0001" placeholder="Average unit cost" value={form.averageCost} onChange={(event) => setForm({ ...form, averageCost: event.target.value })} />
         <input type="number" min="0" placeholder="Opening stock" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} />
         <input type="number" min="0" placeholder="Reorder level" value={form.reorderLevel} onChange={(event) => setForm({ ...form, reorderLevel: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button>Add product</button>
       </form>
       {error && <p className="setup-error">{error}</p>}
@@ -160,6 +166,13 @@ export default function Inventory() {
               <button className={low ? 'stock-button low' : 'stock-button'} onClick={() => updateStock(product.id)}>{Number(level.quantity || 0)}</button>
               <span>{Number(level.reorderLevel ?? product.reorderLevel ?? 0)}</span>
               <span className="stage">{product.status}</span>
+              <CustomFieldRecordEditor
+                tenantId={tenantId}
+                module="inventory"
+                record={product}
+                fields={customFields}
+                onSaved={(values) => setProducts((current) => current.map((item) => item.id === product.id ? { ...item, customFields: values } : item))}
+              />
             </div>
           );
         })}

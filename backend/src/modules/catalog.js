@@ -45,7 +45,7 @@ export const moduleCatalog = Object.freeze({
     id: 'billing',
     name: 'Billing',
     category: 'core',
-    dependencies: ['dashboard', 'customers', 'inventory'],
+    dependencies: ['dashboard', 'customers'],
     permissions: ['billing.view', 'billing.create', 'billing.post']
   },
   purchases: {
@@ -87,7 +87,7 @@ export const moduleCatalog = Object.freeze({
     id: 'hotel',
     name: 'Hotel & Resort',
     category: 'industry',
-    dependencies: ['dashboard', 'customers', 'accounts'],
+    dependencies: ['dashboard', 'customers', 'billing'],
     permissions: ['hotel.view', 'hotel.manage']
   },
   restaurant: {

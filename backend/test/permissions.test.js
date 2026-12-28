@@ -23,6 +23,13 @@ test('custom role permissions are resolved', () => {
   assert.deepEqual(permissions, ['reports.view', 'reports.export']);
 });
 
+test('inactive custom roles no longer grant API permissions', () => {
+  const permissions = resolvePermissions(['reviewer'], {
+    reviewer: { active: false, permissions: ['reports.view'] }
+  });
+  assert.deepEqual(permissions, []);
+});
+
 test('employees can view CRM work but only managers can manage it', () => {
   const employeePermissions = resolvePermissions(['employee']);
   const managerPermissions = resolvePermissions(['manager']);

@@ -14,6 +14,48 @@ const modules = [
   ['reports', 'Reports']
 ];
 
+const currencies = [
+  ['AED', 'UAE Dirham'],
+  ['AUD', 'Australian Dollar'],
+  ['BDT', 'Bangladeshi Taka'],
+  ['BRL', 'Brazilian Real'],
+  ['CAD', 'Canadian Dollar'],
+  ['CHF', 'Swiss Franc'],
+  ['CNY', 'Chinese Yuan'],
+  ['DKK', 'Danish Krone'],
+  ['EGP', 'Egyptian Pound'],
+  ['EUR', 'Euro'],
+  ['GBP', 'British Pound'],
+  ['HKD', 'Hong Kong Dollar'],
+  ['IDR', 'Indonesian Rupiah'],
+  ['INR', 'Indian Rupee'],
+  ['JPY', 'Japanese Yen'],
+  ['KES', 'Kenyan Shilling'],
+  ['KRW', 'South Korean Won'],
+  ['KWD', 'Kuwaiti Dinar'],
+  ['LKR', 'Sri Lankan Rupee'],
+  ['MXN', 'Mexican Peso'],
+  ['MYR', 'Malaysian Ringgit'],
+  ['NGN', 'Nigerian Naira'],
+  ['NOK', 'Norwegian Krone'],
+  ['NPR', 'Nepalese Rupee'],
+  ['NZD', 'New Zealand Dollar'],
+  ['PHP', 'Philippine Peso'],
+  ['PKR', 'Pakistani Rupee'],
+  ['PLN', 'Polish Zloty'],
+  ['QAR', 'Qatari Riyal'],
+  ['RUB', 'Russian Ruble'],
+  ['SAR', 'Saudi Riyal'],
+  ['SEK', 'Swedish Krona'],
+  ['SGD', 'Singapore Dollar'],
+  ['THB', 'Thai Baht'],
+  ['TRY', 'Turkish Lira'],
+  ['TWD', 'New Taiwan Dollar'],
+  ['USD', 'US Dollar'],
+  ['VND', 'Vietnamese Dong'],
+  ['ZAR', 'South African Rand']
+];
+
 export default function BusinessRegistration() {
   const { user, login, logout } = useAuth();
   const navigate = useNavigate();
@@ -180,12 +222,16 @@ export default function BusinessRegistration() {
             <p>The new business workspace cannot be accessed until an administrator approves this request.</p>
             <div className="form-grid">
               <label>Business name<input required maxLength="120" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-              <label>Requested workspace ID<input required pattern="[a-z0-9][a-z0-9-]{2,127}" value={form.workspaceId} onChange={(event) => setForm({ ...form, workspaceId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
+              <label>Requested workspace ID<input required pattern="[a-z0-9][a-z0-9\-]{2,127}" value={form.workspaceId} onChange={(event) => setForm({ ...form, workspaceId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
               <label>Owner name<input required minLength="2" maxLength="120" value={form.ownerName} onChange={(event) => setForm({ ...form, ownerName: event.target.value })} /></label>
               <label>Owner email<input required type="email" maxLength="160" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
               <label>Password<input required type="password" autoComplete="current-password" minLength="8" maxLength="128" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small>If this email already has an account, enter its current password to confirm ownership.</small></label>
               <label>Phone<input maxLength="40" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
-              <label>Currency<input required pattern="[A-Za-z]{3}" value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} maxLength="3" /></label>
+              <label>Currency
+                <select required value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value })}>
+                  {currencies.map(([code, name]) => <option value={code} key={code}>{code} — {name}</option>)}
+                </select>
+              </label>
               <label className="wide">Business address<textarea maxLength="300" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
             </div>
           </div>

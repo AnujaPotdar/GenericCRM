@@ -466,6 +466,19 @@ strong, b {
   gap: 10px;
   padding: 4px 8px;
   min-width: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-user-chip:hover,
+.sidebar-user-chip:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  outline: none;
 }
 
 .sidebar.intelly-sidebar.collapsed .sidebar-user-chip {
@@ -484,6 +497,14 @@ strong, b {
   place-items: center;
   font-size: 12px;
   font-weight: 600;
+  overflow: hidden;
+}
+
+.sidebar-user-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
 }
 
 .sidebar-user-meta {
@@ -634,7 +655,6 @@ strong, b {
   flex-shrink: 0;
 }
 
-/* Explicitly scope ink-circle so it NEVER hijacks .profile-pill-btn */
 .ink-circle {
   width: 40px;
   height: 40px;
@@ -669,67 +689,6 @@ strong, b {
   font-weight: 600;
   display: grid;
   place-items: center;
-}
-
-/* Clean White Profile Pill Button */
-.profile-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 12px 4px 4px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  box-shadow: var(--shadow);
-  text-align: left;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.profile-pill-btn:hover {
-  border-color: var(--text-muted);
-  box-shadow: var(--shadow-lg);
-}
-
-.profile-pill-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--pastel-2);
-  color: #141416;
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.profile-pill-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.profile-pill-text strong {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text);
-  max-width: 150px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.profile-pill-text small {
-  font-size: 10px;
-  color: var(--text-muted);
-}
-
-.profile-pill-caret {
-  font-size: 10px;
-  color: var(--text-muted);
-  margin-left: 2px;
 }
 
 /* Popovers */
@@ -2645,14 +2604,8 @@ strong, b {
     color: var(--text);
   }
 
-  .search-quick-tags,
-  .profile-pill-text,
-  .profile-pill-caret {
+  .search-quick-tags {
     display: none;
-  }
-
-  .profile-pill-btn {
-    padding: 3px;
   }
 
   .intelly-record-grid {

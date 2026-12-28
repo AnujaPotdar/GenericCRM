@@ -6,6 +6,7 @@ import { requirePermission } from '../middleware/requirePermission.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { postJournalEntryInTransaction, systemLedgerAccounts } from '../modules/ledgerPosting.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -19,6 +20,7 @@ router.get('/tenants/:tenantId/expenses', guarded, requirePermission('accounts.v
 
 router.post('/tenants/:tenantId/expenses', guarded, requirePermission('accounts.post'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'expenses', body.customFields, {}, { applyDefaults: true });
   const description = typeof body.description === 'string' ? body.description.trim() : '';
   const category = typeof body.category === 'string' ? body.category.trim() : '';
   const amount = Math.round((Number(body.amount) + Number.EPSILON) * 100) / 100;
@@ -64,6 +66,7 @@ router.post('/tenants/:tenantId/expenses', guarded, requirePermission('accounts.
       paymentMethod,
       status: 'posted',
       reference: typeof body.reference === 'string' ? body.reference.slice(0, 80) : '',
+      customFields,
       journalEntryId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

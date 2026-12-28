@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 const statuses = ['open', 'in_progress', 'completed', 'cancelled'];
 
 export default function Tasks() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'tasks');
   const [tasks, setTasks] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -17,6 +19,7 @@ export default function Tasks() {
     customerId: '',
     dealId: ''
   });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,8 +49,9 @@ export default function Tasks() {
     event.preventDefault();
     setSaving(true);
     try {
-      await api.post(`/tenants/${tenantId}/tasks`, form);
+      await api.post(`/tenants/${tenantId}/tasks`, { ...form, customFields: customValues });
       setForm({ title: '', description: '', dueDate: '', priority: 'normal', customerId: '', dealId: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -95,6 +99,7 @@ export default function Tasks() {
           <option value="">No linked deal</option>
           {deals.map((deal) => <option value={deal.id} key={deal.id}>{deal.title}</option>)}
         </select>
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button disabled={saving}>{saving ? 'Saving…' : 'Add task'}</button>
       </form>
 
@@ -111,6 +116,13 @@ export default function Tasks() {
             <select aria-label={`Status for ${task.title}`} value={task.status} onChange={(event) => updateStatus(task.id, event.target.value)}>
               {statuses.map((status) => <option value={status} key={status}>{status.replace('_', ' ')}</option>)}
             </select>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="tasks"
+              record={task}
+              fields={customFields}
+              onSaved={(values) => setTasks((current) => current.map((item) => item.id === task.id ? { ...item, customFields: values } : item))}
+            />
           </div>
         ))}
         {!loading && tasks.length === 0 && <div className="customer-empty">No tasks yet. Create a follow-up above.</div>}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { api } from '../services/api';
@@ -10,15 +10,26 @@ export default function AcceptInvitation() {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [accepting, setAccepting] = useState(false);
-  const token = searchParams.get('token') || '';
-  const invitationPath = `${location.pathname}${location.search}`;
+  const acceptanceRequest = useRef(null);
+  const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const token = searchParams.get('token') || hashParams.get('token') || '';
+  const invitationType = searchParams.get('type') === 'employee' ? 'employee' : 'owner';
+  const invitationPath = `${location.pathname}${location.search}${location.hash}`;
 
   useEffect(() => {
     if (!user || !token) return undefined;
     let active = true;
+    const requestKey = `${user.uid}:${token}`;
+    if (acceptanceRequest.current?.key !== requestKey) {
+      acceptanceRequest.current = {
+        key: requestKey,
+        promise: api.post(invitationType === 'employee' ? '/employee-invitations/accept' : '/invitations/accept', { token })
+      };
+    }
+    const request = acceptanceRequest.current.promise;
     setAccepting(true);
     setError('');
-    api.post('/invitations/accept', { token })
+    request
       .then(({ data }) => {
         if (active) navigate(`/tenants/${data.tenantId}/overview`, { replace: true });
       })
@@ -26,10 +37,11 @@ export default function AcceptInvitation() {
         if (active) setError(cause.response?.data?.error?.message || cause.message || 'Could not accept this invitation.');
       })
       .finally(() => {
+        if (acceptanceRequest.current?.promise === request) acceptanceRequest.current = null;
         if (active) setAccepting(false);
       });
     return () => { active = false; };
-  }, [user, token, navigate]);
+  }, [user, token, invitationType, navigate]);
 
   if (loading) {
     return (
@@ -45,7 +57,7 @@ export default function AcceptInvitation() {
           <div className="ix-status-icon p3"><i className="fa-solid fa-link-slash" aria-hidden="true" /></div>
           <p className="eyebrow">Invitation warning</p>
           <h1>Invitation link is missing</h1>
-          <p className="ix-status-sub">Ask your platform administrator to send you the complete workspace invitation link again.</p>
+          <p className="ix-status-sub">Ask your business owner to add your employee account directly.</p>
           <div className="ix-status-actions">
             <Link className="ix-btn ix-btn-ink ix-btn-full" to="/login">Go to sign in</Link>
           </div>

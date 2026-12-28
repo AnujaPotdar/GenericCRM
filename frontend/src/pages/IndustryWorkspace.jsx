@@ -2,27 +2,33 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
-export default function IndustryWorkspace() {
+export default function IndustryWorkspace({ salesOnly = false }) {
   const { tenantId } = useParams();
   const [industry, setIndustry] = useState(null);
   const [categoryId, setCategoryId] = useState('');
   const [values, setValues] = useState({});
+  const [pricingConfig, setPricingConfig] = useState({});
   const [menuProducts, setMenuProducts] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [restaurantOrders, setRestaurantOrders] = useState([]);
-  const [orderForm, setOrderForm] = useState({ orderType: 'dine-in', tableNumber: '', customerId: '', notes: '' });
-  const [menuLine, setMenuLine] = useState({ productId: '', quantity: '1', notes: '' });
+  const [orderForm, setOrderForm] = useState({ orderType: 'dine-in', tableNumber: '', customerId: '', notes: '', discountPercent: '0' });
+  const [menuLine, setMenuLine] = useState({ productId: '', quantity: '1', notes: '', variant: {} });
   const [orderItems, setOrderItems] = useState([]);
   const [invoiceCustomers, setInvoiceCustomers] = useState({});
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [pricingSaved, setPricingSaved] = useState(false);
 
   async function load() {
     try {
-      const response = await api.get(`/tenants/${tenantId}/industry`);
+      const [response, pricingResponse] = await Promise.all([
+        api.get(`/tenants/${tenantId}/industry`),
+        api.get(`/tenants/${tenantId}/pricing`)
+      ]);
       setIndustry(response.data.industry);
       setCategoryId(response.data.categoryId || '');
       setValues(response.data.configuration?.values || {});
+      setPricingConfig(pricingResponse.data.configuration || {});
       if (response.data.categoryId === 'restaurant') {
         const [productsResponse, customersResponse, ordersResponse] = await Promise.all([
           api.get(`/tenants/${tenantId}/products`),
@@ -56,6 +62,23 @@ export default function IndustryWorkspace() {
     }
   }
 
+  async function savePricing(event) {
+    event.preventDefault();
+    try {
+      const response = await api.put(`/tenants/${tenantId}/pricing`, { configuration: pricingConfig });
+      setPricingConfig(response.data.configuration);
+      setPricingSaved(true);
+      setError('');
+    } catch (cause) {
+      setError(cause.response?.data?.error?.message || cause.message);
+    }
+  }
+
+  function updatePricing(key, value) {
+    setPricingConfig((current) => ({ ...current, [key]: value }));
+    setPricingSaved(false);
+  }
+
   function addOrderItem(event) {
     event.preventDefault();
     const product = menuProducts.find((item) => item.id === menuLine.productId);
@@ -68,9 +91,10 @@ export default function IndustryWorkspace() {
       productId: product.id,
       name: product.name,
       quantity,
+      variant: menuLine.variant,
       notes: menuLine.notes.trim()
     }]);
-    setMenuLine({ productId: '', quantity: '1', notes: '' });
+    setMenuLine({ productId: '', quantity: '1', notes: '', variant: {} });
     setError('');
   }
 
@@ -83,10 +107,11 @@ export default function IndustryWorkspace() {
     try {
       await api.post(`/tenants/${tenantId}/restaurant/orders`, {
         ...orderForm,
-        items: orderItems.map(({ productId, quantity, notes }) => ({ productId, quantity, notes }))
+        discountPercent: Number(orderForm.discountPercent || 0),
+        items: orderItems.map(({ productId, quantity, notes, variant }) => ({ productId, quantity, notes, variant }))
       });
       setOrderItems([]);
-      setOrderForm({ orderType: 'dine-in', tableNumber: '', customerId: '', notes: '' });
+      setOrderForm({ orderType: 'dine-in', tableNumber: '', customerId: '', notes: '', discountPercent: '0' });
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -125,13 +150,13 @@ export default function IndustryWorkspace() {
 
   return (
     <main className="module-page industry-page">
-      <p className="eyebrow">Industry extension</p>
-      <h1>{industry.name}</h1>
-      <p className="industry-category">Stored category: {categoryId}</p>
-      <p>Configure fields and workflows for this tenant's industry extension.</p>
-      {industry.complianceNote && <div className="industry-note">{industry.complianceNote}</div>}
+      <p className="eyebrow">{salesOnly ? 'Sales module' : 'Industry extension'}</p>
+      <h1>{salesOnly ? 'Restaurant Sales & Kitchen' : industry.name}</h1>
+      {!salesOnly && <p className="industry-category">Stored category: {categoryId}</p>}
+      {!salesOnly && <p>Configure fields and workflows for this tenant's industry extension.</p>}
+      {!salesOnly && industry.complianceNote && <div className="industry-note">{industry.complianceNote}</div>}
 
-      <form className="industry-form" onSubmit={save}>
+      {!salesOnly && <><form className="industry-form" onSubmit={save}>
         {industry.fields.map((field) => (
           <label key={field.key}>
             {field.label}
@@ -149,12 +174,102 @@ export default function IndustryWorkspace() {
         {saved && <span className="saved-state">Saved</span>}
       </form>
 
+      <section className="pricing-configuration">
+        <h2>Pricing configuration</h2>
+        <p>These tenant-specific settings are applied by the server to new sales and bookings.</p>
+        <form className="industry-form pricing-config-form" onSubmit={savePricing}>
+          {categoryId === 'jewellery' && (
+            <>
+              {['gold', 'silver', 'platinum', 'mixed'].map((metal) => (
+                <label key={metal}>{metal[0].toUpperCase() + metal.slice(1)} rate per gram
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={pricingConfig.metalRates?.[metal] ?? 0}
+                    onChange={(event) => updatePricing('metalRates', {
+                      ...(pricingConfig.metalRates || {}),
+                      [metal]: event.target.value
+                    })}
+                  />
+                </label>
+              ))}
+              <label>Making charge mode
+                <select value={pricingConfig.makingChargeMode || 'fixed'} onChange={(event) => updatePricing('makingChargeMode', event.target.value)}>
+                  <option value="fixed">Fixed amount</option><option value="percentage">Percentage of metal value</option>
+                </select>
+              </label>
+            </>
+          )}
+          {categoryId === 'hotel' && (
+            <>
+              {(pricingConfig.seasonalRates || []).map((season, index) => (
+                <div className="hotel-season-rate" key={`${season.name}-${index}`}>
+                  <input required aria-label="Season name" placeholder="Season name" value={season.name} onChange={(event) => {
+                    const seasonalRates = [...pricingConfig.seasonalRates];
+                    seasonalRates[index] = { ...season, name: event.target.value };
+                    updatePricing('seasonalRates', seasonalRates);
+                  }} />
+                  <input required type="date" aria-label="Season start" value={season.startDate} onChange={(event) => {
+                    const seasonalRates = [...pricingConfig.seasonalRates];
+                    seasonalRates[index] = { ...season, startDate: event.target.value };
+                    updatePricing('seasonalRates', seasonalRates);
+                  }} />
+                  <input required type="date" aria-label="Season end" value={season.endDate} onChange={(event) => {
+                    const seasonalRates = [...pricingConfig.seasonalRates];
+                    seasonalRates[index] = { ...season, endDate: event.target.value };
+                    updatePricing('seasonalRates', seasonalRates);
+                  }} />
+                  <input required type="number" min="0" step="0.01" aria-label="Season nightly rate" placeholder="Nightly rate" value={season.nightlyRate} onChange={(event) => {
+                    const seasonalRates = [...pricingConfig.seasonalRates];
+                    seasonalRates[index] = { ...season, nightlyRate: event.target.value };
+                    updatePricing('seasonalRates', seasonalRates);
+                  }} />
+                  <button type="button" className="secondary-button" onClick={() => updatePricing('seasonalRates', pricingConfig.seasonalRates.filter((_, currentIndex) => currentIndex !== index))}>Remove</button>
+                </div>
+              ))}
+              <button type="button" className="secondary-button" onClick={() => updatePricing('seasonalRates', [
+                ...(pricingConfig.seasonalRates || []),
+                { name: '', startDate: '', endDate: '', nightlyRate: '' }
+              ])}>Add seasonal rate</button>
+            </>
+          )}
+          {categoryId === 'restaurant' && (
+            <>
+              <label>Service charge (%)
+                <input required type="number" min="0" max="100" step="0.01" value={pricingConfig.serviceChargePercent ?? 0} onChange={(event) => updatePricing('serviceChargePercent', event.target.value)} />
+              </label>
+              <label>Menu variant attributes (comma-separated)
+                <input
+                  placeholder="size, color"
+                  value={(pricingConfig.variantAttributes || []).join(', ')}
+                  onChange={(event) => updatePricing('variantAttributes', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))}
+                />
+              </label>
+            </>
+          )}
+          {!['jewellery', 'hotel', 'restaurant'].includes(categoryId) && (
+            <label>Variant attributes (comma-separated)
+              <input
+                placeholder="size, color, brand"
+                value={(pricingConfig.variantAttributes || []).join(', ')}
+                onChange={(event) => updatePricing('variantAttributes', event.target.value.split(',').map((value) => value.trim()).filter(Boolean))}
+              />
+            </label>
+          )}
+          <button type="submit">Save pricing configuration</button>
+          {pricingSaved && <span className="saved-state">Pricing saved</span>}
+        </form>
+      </section>
+
       <section className="workflow-list">
         <h2>Available workflows</h2>
         {industry.workflows.length
           ? industry.workflows.map((workflow) => <div key={workflow}>{workflow}</div>)
           : <p className="empty-state">No industry-specific workflows configured.</p>}
       </section>
+      </>}
       {categoryId === 'restaurant' && (
         <section className="restaurant-workspace">
           <div className="restaurant-heading">
@@ -166,13 +281,18 @@ export default function IndustryWorkspace() {
             {orderForm.orderType === 'dine-in' && <label>Table<input required maxLength="30" value={orderForm.tableNumber} onChange={(event) => setOrderForm({ ...orderForm, tableNumber: event.target.value })} /></label>}
             <label>Customer (optional)<select value={orderForm.customerId} onChange={(event) => setOrderForm({ ...orderForm, customerId: event.target.value })}><option value="">Walk-in / choose later</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</select></label>
             <label>Order note<input maxLength="500" value={orderForm.notes} onChange={(event) => setOrderForm({ ...orderForm, notes: event.target.value })} /></label>
+            <label>Discount (%)<input type="number" min="0" max="100" step="0.01" value={orderForm.discountPercent} onChange={(event) => setOrderForm({ ...orderForm, discountPercent: event.target.value })} /></label>
             <div className="restaurant-menu-line">
               <select aria-label="Menu item" value={menuLine.productId} onChange={(event) => setMenuLine({ ...menuLine, productId: event.target.value })}><option value="">Menu item</option>{menuProducts.map((product) => <option value={product.id} key={product.id}>{product.name} · {Number(product.price).toFixed(2)}</option>)}</select>
               <input aria-label="Quantity" type="number" min="0.01" step="0.01" value={menuLine.quantity} onChange={(event) => setMenuLine({ ...menuLine, quantity: event.target.value })} />
               <input aria-label="Item note" maxLength="300" placeholder="Item note" value={menuLine.notes} onChange={(event) => setMenuLine({ ...menuLine, notes: event.target.value })} />
+              {(pricingConfig.variantAttributes || []).map((attribute) => <input key={attribute} aria-label={`Menu ${attribute}`} placeholder={attribute} value={menuLine.variant[attribute] || ''} onChange={(event) => setMenuLine({
+                ...menuLine,
+                variant: { ...menuLine.variant, [attribute]: event.target.value }
+              })} />)}
               <button type="button" className="secondary-button" onClick={addOrderItem}>Add item</button>
             </div>
-            {orderItems.length > 0 && <div className="restaurant-cart">{orderItems.map((item, index) => <span key={`${item.productId}-${index}`}>{item.quantity} × {item.name}{item.notes ? ` · ${item.notes}` : ''}<button type="button" aria-label={`Remove ${item.name}`} onClick={() => setOrderItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button></span>)}</div>}
+            {orderItems.length > 0 && <div className="restaurant-cart">{orderItems.map((item, index) => <span key={`${item.productId}-${index}`}>{item.quantity} × {item.name}{Object.entries(item.variant || {}).filter(([, value]) => value).map(([key, value]) => ` · ${key}: ${value}`).join('')}{item.notes ? ` · ${item.notes}` : ''}<button type="button" aria-label={`Remove ${item.name}`} onClick={() => setOrderItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}>×</button></span>)}</div>}
             <button disabled={orderItems.length === 0}>Send to kitchen</button>
           </form>
 
@@ -180,7 +300,7 @@ export default function IndustryWorkspace() {
             {restaurantOrders.map((order) => (
               <article className="restaurant-order-card" key={order.id}>
                 <header><div><strong>{order.orderType === 'dine-in' ? `Table ${order.tableNumber}` : order.orderType}</strong><small>#{order.id.slice(0, 8)} · {order.status}</small></div><strong>{Number(order.total || 0).toFixed(2)}</strong></header>
-                <ul>{order.items.map((item, index) => <li key={`${item.productId}-${index}`}>{item.quantity} × {item.name}{item.notes ? ` · ${item.notes}` : ''}</li>)}</ul>
+                <ul>{order.items.map((item, index) => <li key={`${item.productId}-${index}`}>{item.quantity} × {item.name}{Object.entries(item.variant || {}).filter(([, value]) => value).map(([key, value]) => ` · ${key}: ${value}`).join('')}{item.notes ? ` · ${item.notes}` : ''}</li>)}</ul>
                 {order.notes && <p>{order.notes}</p>}
                 {order.status === 'cancelled' && order.cancellationReason && <small>Cancelled: {order.cancellationReason}</small>}
                 <footer>

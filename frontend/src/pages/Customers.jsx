@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 const emptyActivity = { type: 'note', summary: '', details: '' };
 
@@ -9,8 +10,10 @@ export default function Customers() {
   const { tenantId: routeTenantId } = useParams();
   const tenantId = routeTenantId || 'demo';
   const { isConfigured } = useAuth();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'customers');
   const [customers, setCustomers] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', phone: '' });
+  const [customValues, setCustomValues] = useState({});
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [customerForm, setCustomerForm] = useState({ name: '', email: '', phone: '', status: 'active' });
   const [activities, setActivities] = useState([]);
@@ -53,8 +56,9 @@ export default function Customers() {
       return;
     }
     try {
-      await api.post(`/tenants/${tenantId}/customers`, form);
+      await api.post(`/tenants/${tenantId}/customers`, { ...form, customFields: customValues });
       setForm({ name: '', email: '', phone: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -130,6 +134,7 @@ export default function Customers() {
         <input required minLength="2" maxLength="120" placeholder="Customer name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
         <input type="email" maxLength="160" placeholder="Email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
         <input maxLength="40" placeholder="Phone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button>Add customer</button>
       </form>
       {error && <p className="setup-error">{error}</p>}
@@ -168,6 +173,15 @@ export default function Customers() {
             <label>Status<select value={customerForm.status} onChange={(event) => setCustomerForm({ ...customerForm, status: event.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
             <button>Save profile</button>
           </form>
+          <CustomFieldRecordEditor
+            tenantId={tenantId}
+            module="customers"
+            record={selectedCustomer}
+            fields={customFields}
+            onSaved={(values) => setCustomers((current) => current.map((customer) => (
+              customer.id === selectedCustomer.id ? { ...customer, customFields: values } : customer
+            )))}
+          />
 
           <div className="customer-activity-layout">
             <form className="customer-activity-form" onSubmit={addActivity}>

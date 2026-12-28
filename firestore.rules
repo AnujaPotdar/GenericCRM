@@ -2,8 +2,19 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Privileged application writes are performed by the Express Admin SDK.
-    // Direct client access is denied until tenant-aware rules are explicitly
-    // designed and tested for each direct-access surface.
+    match /userProfiles/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['photoDataUrl'])
+        && request.resource.data.photoDataUrl is string
+        && request.resource.data.photoDataUrl.size() <= 850000;
+      allow delete: if false;
+    }
+
+    // Privileged application writes are performed by the Express Admin SDK.
+    // Other direct client access remains denied until tenant-aware rules are
+    // explicitly designed and tested for each direct-access surface.
     match /{document=**} {
       allow read, write: if false;
     }

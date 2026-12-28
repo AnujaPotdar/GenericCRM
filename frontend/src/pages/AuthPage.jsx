@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 
 export default function AuthPage({ mode = 'login' }) {
-  const { user, loading, isConfigured, login, register } = useAuth();
+  const { user, loading, authSetupError, isConfigured, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState('');
@@ -154,6 +154,13 @@ export default function AuthPage({ mode = 'login' }) {
             </div>
           )}
 
+          {authSetupError && (
+            <div className="ix-alert danger" role="alert">
+              <i className="fa-solid fa-circle-exclamation" aria-hidden="true" />
+              <span>{authSetupError}</span>
+            </div>
+          )}
+
           {notice && (
             <div className="ix-alert warning" role="status">
               <i className="fa-solid fa-circle-info" aria-hidden="true" />
@@ -205,7 +212,7 @@ export default function AuthPage({ mode = 'login' }) {
               </div>
             )}
 
-            <button className="ix-btn ix-btn-ink ix-btn-full" type="submit" disabled={!isConfigured || submitting}>
+            <button className="ix-btn ix-btn-ink ix-btn-full" type="submit" disabled={!isConfigured || Boolean(authSetupError) || submitting}>
               {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign In'}
               {!submitting && <i className="fa-solid fa-arrow-right" aria-hidden="true" />}
             </button>

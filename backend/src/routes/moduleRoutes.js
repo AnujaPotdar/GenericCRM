@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
 import { tenantContext } from '../middleware/tenantContext.js';
 import { requireTenantMembership } from '../middleware/tenantMembership.js';
+import { requireTenantOwner } from '../middleware/requireTenantOwner.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
@@ -29,7 +30,7 @@ router.get('/tenants/:tenantId/modules/effective', guarded, asyncHandler(async (
   });
 }));
 
-router.put('/tenants/:tenantId/modules/:moduleId/status', guarded, asyncHandler(async (req, res) => {
+router.put('/tenants/:tenantId/modules/:moduleId/status', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   const { moduleId } = req.params;
   const definition = moduleCatalog[moduleId];
   if (!definition) {

@@ -7,6 +7,7 @@ import tenantRoutes from './routes/tenantRoutes.js';
 import onboardingRoutes from './routes/onboardingRoutes.js';
 import moduleRoutes from './routes/moduleRoutes.js';
 import userManagementRoutes from './routes/userManagementRoutes.js';
+import employeeRoutes from './routes/employeeRoutes.js';
 import coreModulesRoutes from './routes/coreModulesRoutes.js';
 import financialRoutes from './routes/financialRoutes.js';
 import industryRoutes from './routes/industryRoutes.js';
@@ -22,6 +23,9 @@ import salesReturnRoutes from './routes/salesReturnRoutes.js';
 import supplierReturnRoutes from './routes/supplierReturnRoutes.js';
 import supplierFinanceRoutes from './routes/supplierFinanceRoutes.js';
 import crmRoutes from './routes/crmRoutes.js';
+import customFieldRoutes from './routes/customFieldRoutes.js';
+import pricingRoutes from './routes/pricingRoutes.js';
+import hotelRoutes from './routes/hotelRoutes.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
 export function createApp() {
@@ -63,6 +67,7 @@ export function createApp() {
   app.use('/api/v1', onboardingRoutes);
   app.use('/api/v1', moduleRoutes);
   app.use('/api/v1', userManagementRoutes);
+  app.use('/api/v1', employeeRoutes);
   app.use('/api/v1', coreModulesRoutes);
   app.use('/api/v1', financialRoutes);
   app.use('/api/v1', industryRoutes);
@@ -78,6 +83,9 @@ export function createApp() {
   app.use('/api/v1', supplierReturnRoutes);
   app.use('/api/v1', supplierFinanceRoutes);
   app.use('/api/v1', crmRoutes);
+  app.use('/api/v1', customFieldRoutes);
+  app.use('/api/v1', pricingRoutes);
+  app.use('/api/v1', hotelRoutes);
   app.use(notFound);
   app.use(errorHandler);
 

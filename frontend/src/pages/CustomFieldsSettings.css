@@ -1,0 +1,62 @@
+.custom-fields-settings-card {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border, #dedede);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.custom-fields-settings-card h2 {
+  margin: 0;
+}
+
+.custom-field-required {
+  display: flex !important;
+  align-items: center;
+  gap: 8px !important;
+}
+
+.custom-field-required input {
+  width: auto;
+}
+
+.custom-field-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.custom-fields-settings .custom-field-form-actions > .custom-field-create-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--bg);
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.custom-fields-settings .custom-field-form-actions > .custom-field-create-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.92;
+}
+
+.custom-fields-settings .custom-field-form-actions > .custom-field-create-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.custom-fields-success {
+  color: #197647;
+}
+
+.custom-field-definition p {
+  margin: 5px 0;
+  opacity: 0.75;
+}

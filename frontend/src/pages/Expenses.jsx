@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 export default function Expenses() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'expenses');
   const [expenses, setExpenses] = useState([]);
   const [form, setForm] = useState({ description: '', category: '', amount: '', paymentMethod: 'cash', reference: '' });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -32,9 +35,11 @@ export default function Expenses() {
     try {
       await api.post(`/tenants/${tenantId}/expenses`, {
         ...form,
-        amount: Number(form.amount)
+        amount: Number(form.amount),
+        customFields: customValues
       });
       setForm({ description: '', category: '', amount: '', paymentMethod: 'cash', reference: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -58,6 +63,7 @@ export default function Expenses() {
           <option value="cash">Cash</option><option value="bank">Bank</option>
         </select>
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button disabled={saving}>{saving ? 'Saving…' : 'Record expense'}</button>
       </form>
       {error && <p className="expense-error" role="alert">{error}</p>}
@@ -72,6 +78,13 @@ export default function Expenses() {
             <span>{expense.paymentMethod || 'cash'}</span>
             <span>{expense.reference || '—'}</span>
             <span className="stage">{expense.status}</span>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="expenses"
+              record={expense}
+              fields={customFields}
+              onSaved={(values) => setExpenses((current) => current.map((item) => item.id === expense.id ? { ...item, customFields: values } : item))}
+            />
           </div>
         ))}
         {!loading && expenses.length === 0 && <div className="customer-empty">No expenses found.</div>}

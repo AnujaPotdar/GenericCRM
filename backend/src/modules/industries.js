@@ -24,7 +24,7 @@ export const industryCatalog = Object.freeze({
   hotel: {
     id: 'hotel',
     name: 'Hotel & Resort',
-    requiredModules: ['dashboard', 'customers', 'accounts'],
+    requiredModules: ['dashboard', 'customers', 'billing'],
     fields: [
       { key: 'roomType', label: 'Room type', type: 'text' },
       { key: 'roomNumber', label: 'Room number', type: 'text' },

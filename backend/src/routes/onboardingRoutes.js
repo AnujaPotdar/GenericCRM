@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
 import { tenantContext } from '../middleware/tenantContext.js';
 import { requireTenantMembership } from '../middleware/tenantMembership.js';
+import { requireTenantOwner } from '../middleware/requireTenantOwner.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
@@ -34,7 +35,7 @@ router.get('/tenants/:tenantId/onboarding', guarded, asyncHandler(async (req, re
   });
 }));
 
-router.put('/tenants/:tenantId/profile', guarded, asyncHandler(async (req, res) => {
+router.put('/tenants/:tenantId/profile', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   const body = req.body || {};
   if (typeof body.name !== 'string' || body.name.trim().length < 2 || body.name.trim().length > 120) {
     return res.status(400).json({ error: { code: 'INVALID_PROFILE_NAME', message: 'Business name must contain 2-120 characters.' } });
@@ -55,7 +56,7 @@ router.put('/tenants/:tenantId/profile', guarded, asyncHandler(async (req, res) 
   res.json({ profile });
 }));
 
-router.put('/tenants/:tenantId/category', guarded, asyncHandler(async (req, res) => {
+router.put('/tenants/:tenantId/category', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   const categoryId = req.body?.categoryId;
   let isCustomCategory = false;
   if (!builtInCategoryIds.has(categoryId) && typeof categoryId === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(categoryId)) {
@@ -72,7 +73,7 @@ router.put('/tenants/:tenantId/category', guarded, asyncHandler(async (req, res)
   res.json({ categoryId });
 }));
 
-router.put('/tenants/:tenantId/branding', guarded, asyncHandler(async (req, res) => {
+router.put('/tenants/:tenantId/branding', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   const body = req.body || {};
   if (!validateHexColor(body.primaryColor) || !validateHexColor(body.secondaryColor)) {
     return res.status(400).json({ error: { code: 'INVALID_BRANDING_COLOR', message: 'Primary and secondary colors must use hex format.' } });
@@ -103,7 +104,7 @@ router.get('/tenants/:tenantId/modules', guarded, asyncHandler(async (req, res) 
   res.json({ modules: snap.docs.map((doc) => ({ id: doc.id, ...doc.data() })) });
 }));
 
-router.put('/tenants/:tenantId/modules/:moduleId', guarded, asyncHandler(async (req, res) => {
+router.put('/tenants/:tenantId/modules/:moduleId', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   const moduleId = req.params.moduleId;
   if (!/^[a-z0-9-]{2,64}$/.test(moduleId)) {
     return res.status(400).json({ error: { code: 'INVALID_MODULE_ID', message: 'Module ID is invalid.' } });
@@ -121,7 +122,7 @@ router.put('/tenants/:tenantId/modules/:moduleId', guarded, asyncHandler(async (
   res.json({ module: { id: moduleId, ...module } });
 }));
 
-router.post('/tenants/:tenantId/onboarding/complete', guarded, asyncHandler(async (req, res) => {
+router.post('/tenants/:tenantId/onboarding/complete', [...guarded, requireTenantOwner], asyncHandler(async (req, res) => {
   await getFirestore().collection('platformTenants').doc(req.tenantId).set({
     onboardingStatus: 'completed',
     updatedAt: serverTimestamp()

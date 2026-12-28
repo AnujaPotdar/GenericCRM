@@ -8,6 +8,7 @@ import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { postJournalEntryInTransaction, systemLedgerAccounts } from '../modules/ledgerPosting.js';
 import { roundMoney, roundUnitCost } from '../modules/inventoryCosting.js';
 import { calculateStockCountLine, summarizeStockCount } from '../modules/inventoryCount.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -26,6 +27,7 @@ router.get('/tenants/:tenantId/customers', guarded, requirePermission('customers
 
 router.post('/tenants/:tenantId/customers', guarded, requirePermission('customers.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'customers', body.customFields, {}, { applyDefaults: true });
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (name.length < 2 || name.length > 120) {
     return res.status(400).json({ error: { code: 'INVALID_CUSTOMER', message: 'Customer name must contain 2-120 characters.' } });
@@ -35,6 +37,7 @@ router.post('/tenants/:tenantId/customers', guarded, requirePermission('customer
     email: typeof body.email === 'string' ? body.email.trim().slice(0, 160) : '',
     phone: typeof body.phone === 'string' ? body.phone.trim().slice(0, 40) : '',
     status: body.status === 'inactive' ? 'inactive' : 'active',
+    customFields,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     createdBy: req.auth.uid
@@ -158,6 +161,7 @@ router.get('/tenants/:tenantId/suppliers', guarded, requirePermission('suppliers
 
 router.post('/tenants/:tenantId/suppliers', guarded, requirePermission('suppliers.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'suppliers', body.customFields, {}, { applyDefaults: true });
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   if (name.length < 2 || name.length > 120) {
     return res.status(400).json({ error: { code: 'INVALID_SUPPLIER', message: 'Supplier name must contain 2-120 characters.' } });
@@ -168,6 +172,7 @@ router.post('/tenants/:tenantId/suppliers', guarded, requirePermission('supplier
     phone: typeof body.phone === 'string' ? body.phone.trim().slice(0, 40) : '',
     address: typeof body.address === 'string' ? body.address.trim().slice(0, 300) : '',
     status: body.status === 'inactive' ? 'inactive' : 'active',
+    customFields,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     createdBy: req.auth.uid
@@ -183,6 +188,7 @@ router.get('/tenants/:tenantId/products', guarded, requirePermission('inventory.
 
 router.post('/tenants/:tenantId/products', guarded, requirePermission('inventory.manage'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const customFields = await normalizeCustomFieldValues(getFirestore(), req.tenantId, 'inventory', body.customFields, {}, { applyDefaults: true });
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const price = Number(body.price);
   const costBasisSet = body.averageCost !== undefined && body.averageCost !== null && body.averageCost !== '';
@@ -203,6 +209,7 @@ router.post('/tenants/:tenantId/products', guarded, requirePermission('inventory
     averageCost: roundUnitCost(averageCost),
     costBasisSet,
     category: typeof body.category === 'string' ? body.category.trim().slice(0, 80) : '',
+    customFields,
     reorderLevel,
     status: body.status === 'inactive' ? 'inactive' : 'active',
     createdAt: serverTimestamp(),

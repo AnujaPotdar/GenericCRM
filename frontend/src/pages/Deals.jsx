@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 const stages = ['lead', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
 
 export default function Deals() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'deals');
   const [deals, setDeals] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [form, setForm] = useState({
@@ -15,6 +17,7 @@ export default function Deals() {
     expectedCloseDate: '',
     notes: ''
   });
+  const [customValues, setCustomValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,9 +48,11 @@ export default function Deals() {
       await api.post(`/tenants/${tenantId}/deals`, {
         ...form,
         value: Number(form.value || 0),
-        stage: 'lead'
+        stage: 'lead',
+        customFields: customValues
       });
       setForm({ title: '', customerId: '', value: '', expectedCloseDate: '', notes: '' });
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -93,6 +98,7 @@ export default function Deals() {
         <input required type="number" min="0" step="0.01" placeholder="Deal value" value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} />
         <input type="date" aria-label="Expected close date" value={form.expectedCloseDate} onChange={(event) => setForm({ ...form, expectedCloseDate: event.target.value })} />
         <input maxLength="2000" placeholder="Notes (optional)" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+        <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button disabled={saving}>{saving ? 'Saving…' : 'Add deal'}</button>
       </form>
 
@@ -109,6 +115,13 @@ export default function Deals() {
             <select aria-label={`Stage for ${deal.title}`} value={deal.stage} onChange={(event) => updateStage(deal.id, event.target.value)}>
               {stages.map((stage) => <option value={stage} key={stage}>{stage.replace('_', ' ')}</option>)}
             </select>
+            <CustomFieldRecordEditor
+              tenantId={tenantId}
+              module="deals"
+              record={deal}
+              fields={customFields}
+              onSaved={(values) => setDeals((current) => current.map((item) => item.id === deal.id ? { ...item, customFields: values } : item))}
+            />
           </div>
         ))}
         {!loading && deals.length === 0 && <div className="customer-empty">No deals yet. Add an opportunity above to start your pipeline.</div>}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
+import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
 
 const emptyPayment = { purchaseId: '', amount: '', method: 'bank', reference: '' };
 const emptyApplication = { supplierId: '', purchaseId: '', amount: '', reference: '' };
@@ -13,11 +14,13 @@ function getBalance(purchase) {
 
 export default function SupplierPayments() {
   const { tenantId } = useParams();
+  const { fields: customFields, loading: customFieldsLoading, error: customFieldsError } = useCustomFieldDefinitions(tenantId, 'supplier-payments');
   const [purchases, setPurchases] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [payments, setPayments] = useState([]);
   const [applications, setApplications] = useState([]);
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
+  const [customValues, setCustomValues] = useState({});
   const [applicationForm, setApplicationForm] = useState(emptyApplication);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -60,9 +63,11 @@ export default function SupplierPayments() {
     try {
       await api.post(`/tenants/${tenantId}/supplier-payments`, {
         ...paymentForm,
-        amount: Number(paymentForm.amount)
+        amount: Number(paymentForm.amount),
+        customFields: customValues
       });
       setPaymentForm(emptyPayment);
+      setCustomValues({});
       await load();
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
@@ -119,6 +124,7 @@ export default function SupplierPayments() {
               </select>
             </label>
             <label>Reference<input maxLength="80" placeholder="Optional reference" value={paymentForm.reference} onChange={(event) => setPaymentForm({ ...paymentForm, reference: event.target.value })} /></label>
+            <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
             <button disabled={saving !== ''}>{saving === 'payment' ? 'Saving…' : 'Post payment'}</button>
           </form>
         </section>
@@ -172,6 +178,13 @@ export default function SupplierPayments() {
             <div className="supplier-ledger-row" key={payment.id}>
               <strong>{payment.purchaseId}</strong><span>{payment.supplierName || payment.supplierId}</span>
               <strong>{Number(payment.amount || 0).toFixed(2)}</strong><span>{payment.method}</span><span>{payment.reference || '—'}</span>
+              <CustomFieldRecordEditor
+                tenantId={tenantId}
+                module="supplier-payments"
+                record={payment}
+                fields={customFields}
+                onSaved={(values) => setPayments((current) => current.map((item) => item.id === payment.id ? { ...item, customFields: values } : item))}
+              />
             </div>
           ))}
           {!loading && payments.length === 0 && <div className="customer-empty">No supplier payments recorded.</div>}

@@ -8,6 +8,8 @@ import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { postJournalEntryInTransaction, systemLedgerAccounts } from '../modules/ledgerPosting.js';
 import { roundMoney, roundUnitCost } from '../modules/inventoryCosting.js';
 import { calculateInvoiceItems } from '../modules/taxCalculation.js';
+import { normalizeCustomFieldValues } from '../modules/customFields.js';
+import { calculatePrice, pricingStrategyForCategory } from '../modules/pricingEngine.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -21,6 +23,25 @@ router.get('/tenants/:tenantId/invoices', guarded, requirePermission('billing.vi
 
 router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.create'), asyncHandler(async (req, res) => {
   const body = req.body || {};
+  const db = getFirestore();
+  const [tenantSnapshot, pricingSnapshot] = await Promise.all([
+    db.collection('platformTenants').doc(req.tenantId).get(),
+    db.collection('tenants').doc(req.tenantId).collection('config').doc('pricing').get()
+  ]);
+  if (!tenantSnapshot.exists) {
+    return res.status(404).json({ error: { code: 'TENANT_NOT_FOUND', message: 'Business workspace was not found.' } });
+  }
+  const categoryId = tenantSnapshot.data()?.categoryId || 'general';
+  const strategy = pricingStrategyForCategory(categoryId);
+  if (strategy === 'booking-duration') {
+    return res.status(409).json({
+      error: { code: 'HOTEL_BOOKING_REQUIRED', message: 'Hotel sales must be created from a room booking.' }
+    });
+  }
+  const configuration = pricingSnapshot.exists && pricingSnapshot.data()?.categoryId === categoryId
+    ? pricingSnapshot.data()?.configuration || {}
+    : {};
+  const customFields = await normalizeCustomFieldValues(db, req.tenantId, 'invoices', body.customFields, {}, { applyDefaults: true });
   const customerId = typeof body.customerId === 'string' ? body.customerId : '';
   const items = Array.isArray(body.items) ? body.items : [];
   const suppliedDueDate = body.dueDate;
@@ -38,52 +59,78 @@ router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.c
   const dueDate = suppliedDueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
   const normalizedItems = items.map((item) => ({
+    itemType: item.itemType === 'service' ? 'service' : 'product',
     productId: typeof item.productId === 'string' ? item.productId : '',
     description: typeof item.description === 'string' ? item.description.slice(0, 300) : '',
     quantity: Number(item.quantity),
-    unitPrice: Number(item.unitPrice),
-    taxRateId: item.taxRateId === undefined
-      ? undefined
-      : typeof item.taxRateId === 'string'
-        ? item.taxRateId.trim()
-        : item.taxRateId
+    unitPrice: Number(item.unitPrice || 0),
+    ...(item.discountPercent !== undefined ? { discountPercent: Number(item.discountPercent) } : {}),
+    ...(item.discountAmount !== undefined ? { discountAmount: Number(item.discountAmount) } : {}),
+    variant: item.variant && typeof item.variant === 'object' && !Array.isArray(item.variant) ? item.variant : null,
+    ...(item.metalType !== undefined ? { metalType: item.metalType } : {}),
+    ...(item.purity !== undefined ? { purity: item.purity } : {}),
+    ...(item.grossWeight !== undefined ? { grossWeight: item.grossWeight } : {}),
+    ...(item.netWeight !== undefined ? { netWeight: item.netWeight } : {}),
+    ...(item.makingCharge !== undefined ? { makingCharge: item.makingCharge } : {}),
+    ...(item.wastagePercent !== undefined ? { wastagePercent: item.wastagePercent } : {}),
+    ...(item.stoneCharge !== undefined ? { stoneCharge: item.stoneCharge } : {}),
+    ...(item.taxRateId === undefined
+      ? {}
+      : { taxRateId: typeof item.taxRateId === 'string' ? item.taxRateId.trim() : item.taxRateId })
   }));
 
   if (normalizedItems.some((item) =>
-    !item.productId || !Number.isFinite(item.quantity) || item.quantity <= 0 ||
-    !Number.isFinite(item.unitPrice) || item.unitPrice < 0 ||
+    (item.itemType === 'product' && !item.productId) ||
+    (item.itemType === 'service' && !item.description) ||
+    !Number.isFinite(item.quantity) || item.quantity <= 0 ||
     (item.taxRateId !== undefined && typeof item.taxRateId !== 'string')
   )) {
-    return res.status(400).json({ error: { code: 'INVALID_INVOICE_ITEM', message: 'Invoice items require a product, positive quantity and non-negative price.' } });
+    return res.status(400).json({ error: { code: 'INVALID_INVOICE_ITEM', message: 'Invoice items require a product or service description and a positive quantity.' } });
   }
 
-  const db = getFirestore();
   const tenantRef = db.collection('tenants').doc(req.tenantId);
   const invoiceRef = tenantRef.collection('invoices').doc();
+  const productIds = [...new Set(normalizedItems.filter((item) => item.itemType === 'product').map((item) => item.productId))];
   const [customerSnapshot, productSnapshots] = await Promise.all([
     tenantRef.collection('customers').doc(customerId).get(),
-    Promise.all([...new Set(normalizedItems.map((item) => item.productId))].map((productId) =>
+    Promise.all(productIds.map((productId) =>
       tenantRef.collection('products').doc(productId).get()
     ))
   ]);
   if (!customerSnapshot.exists) {
     return res.status(400).json({ error: { code: 'CUSTOMER_NOT_FOUND', message: 'Customer was not found.' } });
   }
-  const productIds = [...new Set(normalizedItems.map((item) => item.productId))];
   const productsById = new Map(productIds.map((productId, index) => [productId, productSnapshots[index]]));
   if (productSnapshots.some((snapshot) => !snapshot.exists)) {
     return res.status(400).json({ error: { code: 'PRODUCT_NOT_FOUND', message: 'One or more invoice products were not found.' } });
   }
   const invoiceItems = normalizedItems.map((item) => ({
     ...item,
-    description: item.description || productsById.get(item.productId).data()?.name || 'Product'
+    description: item.description || productsById.get(item.productId)?.data()?.name || 'Product'
   }));
   const customerName = customerSnapshot.data()?.name || '';
   const taxSettingsSnapshot = await tenantRef.collection('config').doc('taxSettings').get();
   const taxSettings = taxSettingsSnapshot.exists
     ? taxSettingsSnapshot.data()
     : { mode: 'exclusive', rates: [], defaultRateId: '' };
-  const taxedItems = calculateInvoiceItems(invoiceItems, taxSettings);
+  const pricedItems = invoiceItems.map((item) => {
+    const pricingInput = strategy === 'weight-rate'
+      ? item
+      : item.itemType === 'product'
+        ? { ...item, unitPrice: Number(productsById.get(item.productId).data()?.price || 0) }
+        : item;
+    const price = calculatePrice(categoryId, pricingInput, { configuration });
+    const itemForInvoice = { ...item };
+    delete itemForInvoice.discountPercent;
+    return {
+      ...itemForInvoice,
+      quantity: price.quantity || item.quantity,
+      unitPrice: price.unitPrice,
+      discountAmount: price.discountAmount,
+      pricingSnapshot: price.pricingSnapshot
+    };
+  });
+  const taxedItems = calculateInvoiceItems(pricedItems, taxSettings);
   const subtotal = roundMoney(taxedItems.reduce((sum, item) => sum + item.subtotal, 0));
   const taxTotal = roundMoney(taxedItems.reduce((sum, item) => sum + item.taxAmount, 0));
   const total = roundMoney(taxedItems.reduce((sum, item) => sum + item.total, 0));
@@ -91,6 +138,7 @@ router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.c
     customerId,
     customerName,
     items: taxedItems,
+    pricingStrategy: strategy,
     subtotal,
     taxTotal,
     taxMode: taxSettings.mode === 'inclusive' ? 'inclusive' : 'exclusive',
@@ -98,6 +146,7 @@ router.post('/tenants/:tenantId/invoices', guarded, requirePermission('billing.c
     dueDate,
     status: 'draft',
     reference: typeof body.reference === 'string' ? body.reference.slice(0, 80) : '',
+    customFields,
     balance: total,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -148,7 +197,8 @@ router.post('/tenants/:tenantId/invoices/:invoiceId/post', guarded, requirePermi
     }
 
     const items = invoice.items || [];
-    const productIds = [...new Set(items.map((item) => item.productId))];
+    const productItems = items.filter((item) => item.itemType !== 'service' && item.itemType !== 'booking');
+    const productIds = [...new Set(productItems.map((item) => item.productId))];
     const productSnapshots = await Promise.all(productIds.map((productId) =>
       transaction.get(tenantRef.collection('products').doc(productId))
     ));
@@ -159,7 +209,7 @@ router.post('/tenants/:tenantId/invoices/:invoiceId/post', guarded, requirePermi
     const productsById = new Map(productIds.map((productId, index) => [productId, productSnapshots[index]]));
     const stocksById = new Map(productIds.map((productId, index) => [productId, stockSnapshots[index]]));
     const quantitiesByProduct = new Map();
-    items.forEach((item) => {
+    productItems.forEach((item) => {
       quantitiesByProduct.set(item.productId, (quantitiesByProduct.get(item.productId) || 0) + item.quantity);
     });
     productIds.forEach((productId) => {
@@ -189,12 +239,14 @@ router.post('/tenants/:tenantId/invoices/:invoiceId/post', guarded, requirePermi
       }
     });
 
-    const costedItems = items.map((item) => ({
-      ...item,
-      unitCost: roundUnitCost(Number(productsById.get(item.productId).data().averageCost || 0))
-    }));
-    const costOfGoodsSold = roundMoney(costedItems.reduce((sum, item) =>
-      sum + roundMoney(item.quantity * item.unitCost), 0));
+    const costedItems = items.map((item) => item.itemType === 'service' || item.itemType === 'booking'
+      ? item
+      : {
+        ...item,
+        unitCost: roundUnitCost(Number(productsById.get(item.productId).data().averageCost || 0))
+      });
+    const costOfGoodsSold = roundMoney(productItems.reduce((sum, item) =>
+      sum + roundMoney(item.quantity * roundUnitCost(Number(productsById.get(item.productId).data().averageCost || 0))), 0));
     const invoiceSubtotal = Number(invoice.subtotal ?? invoice.total ?? 0);
     const invoiceTax = Number(invoice.taxTotal || 0);
     const invoiceTotal = Number(invoice.total ?? invoiceSubtotal + invoiceTax);
