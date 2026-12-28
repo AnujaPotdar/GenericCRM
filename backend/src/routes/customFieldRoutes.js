@@ -131,7 +131,7 @@ router.patch('/tenants/:tenantId/custom-fields/:module/:recordId/values', guarde
   const customRoles = Object.fromEntries(
     customRoleSnapshots.docs.map((doc) => [doc.id, { id: doc.id, ...doc.data() }])
   );
-  if (!resolvePermissions(roleIds, customRoles).includes(requiredPermission)) {
+  if (!resolvePermissions(roleIds, customRoles, req.tenant?.categoryId).includes(requiredPermission)) {
     return res.status(403).json({ error: { code: 'PERMISSION_DENIED', message: 'You do not have permission to edit this record.' } });
   }
 

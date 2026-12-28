@@ -6,7 +6,7 @@ import { requirePermission } from '../middleware/requirePermission.js';
 import { requireTenantOwner } from '../middleware/requireTenantOwner.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
-import { builtInRoles, permissionCatalog, resolvePermissions } from '../modules/permissions.js';
+import { builtInRoles, permissionsForCategory, resolvePermissions } from '../modules/permissions.js';
 
 const router = Router();
 const tenantGuard = [authenticate, tenantContext, requireTenantMembership];
@@ -34,7 +34,7 @@ router.get('/tenants/:tenantId/users/me', tenantGuard, asyncHandler(async (req, 
     uid: req.auth.uid,
     roleIds: req.membership.roleIds || [],
     isBusinessOwner: req.tenant?.ownerUid === req.auth.uid,
-    permissions: resolvePermissions(req.membership.roleIds || [], customRoles)
+    permissions: resolvePermissions(req.membership.roleIds || [], customRoles, req.tenant?.categoryId)
   });
 }));
 
@@ -141,7 +141,7 @@ router.get('/tenants/:tenantId/roles', tenantGuard, asyncHandler(async (req, res
   res.json({
     builtInRoles: Object.values(builtInRoles),
     customRoles: snapshot.docs.map((doc) => ({ id: doc.id, active: doc.data().active !== false, ...doc.data() })),
-    permissions: permissionCatalog
+    permissions: permissionsForCategory(req.tenant?.categoryId)
   });
 }));
 
@@ -152,8 +152,9 @@ router.put('/tenants/:tenantId/roles/:roleId', ownerGuard, asyncHandler(async (r
   }
   const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 80) : '';
   const permissions = Array.isArray(req.body?.permissions) ? req.body.permissions : [];
+  const allowedPermissions = permissionsForCategory(req.tenant?.categoryId);
   if (!name || (req.body?.active !== undefined && typeof req.body.active !== 'boolean')
-    || permissions.some((permission) => !permissionCatalog[permission])) {
+    || permissions.some((permission) => !allowedPermissions[permission])) {
     return res.status(400).json({ error: { code: 'INVALID_ROLE', message: 'Role name or permissions are invalid.' } });
   }
 

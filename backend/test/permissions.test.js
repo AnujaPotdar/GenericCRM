@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolvePermissions } from '../src/modules/permissions.js';
+import { permissionsForCategory, resolvePermissions } from '../src/modules/permissions.js';
 
 test('owner resolves all catalog permissions', () => {
   const permissions = resolvePermissions(['owner']);
@@ -48,4 +48,16 @@ test('restaurant staff can manage kitchen tickets without ledger posting privile
   assert.ok(employeePermissions.includes('restaurant.manage'));
   assert.ok(!employeePermissions.includes('billing.post'));
   assert.ok(managerPermissions.includes('restaurant.manage'));
+});
+
+test('role permissions expose industry access only for the matching category', () => {
+  const clothingPermissions = permissionsForCategory('clothing');
+  assert.equal(clothingPermissions['hotel.view'], undefined);
+  assert.equal(clothingPermissions['hotel.manage'], undefined);
+  assert.equal(clothingPermissions['restaurant.view'], undefined);
+  assert.equal(clothingPermissions['customers.view'], 'View customers');
+
+  const effectivePermissions = resolvePermissions(['owner'], {}, 'clothing');
+  assert.ok(!effectivePermissions.includes('hotel.view'));
+  assert.ok(!effectivePermissions.includes('hotel.manage'));
 });

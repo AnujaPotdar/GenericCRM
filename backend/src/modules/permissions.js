@@ -1,3 +1,5 @@
+import { moduleCatalog } from './catalog.js';
+
 export const permissionCatalog = Object.freeze({
   'dashboard.view': 'View dashboard',
   'customers.view': 'View customers',
@@ -64,12 +66,23 @@ export const builtInRoles = Object.freeze({
   }
 });
 
-export function resolvePermissions(roleIds, customRoles = {}) {
+export function permissionsForCategory(categoryId) {
+  if (!categoryId) return permissionCatalog;
+
+  const incompatiblePermissions = new Set(Object.values(moduleCatalog)
+    .filter((module) => module.category === 'industry' && module.id !== categoryId)
+    .flatMap((module) => module.permissions));
+  return Object.fromEntries(Object.entries(permissionCatalog)
+    .filter(([permission]) => !incompatiblePermissions.has(permission)));
+}
+
+export function resolvePermissions(roleIds, customRoles = {}, categoryId) {
   const permissions = new Set();
   for (const roleId of roleIds || []) {
     const role = builtInRoles[roleId] || customRoles[roleId];
     if (role?.active === false) continue;
     for (const permission of role?.permissions || []) permissions.add(permission);
   }
-  return [...permissions];
+  const allowedPermissions = categoryId ? new Set(Object.keys(permissionsForCategory(categoryId))) : null;
+  return [...permissions].filter((permission) => !allowedPermissions || allowedPermissions.has(permission));
 }
