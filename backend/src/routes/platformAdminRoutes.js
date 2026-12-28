@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePlatformAdmin } from '../middleware/requirePlatformAdmin.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
-import { getFirestore, serverTimestamp } from '../config/firebase.js';
+import { getFirestore, initializeFirebase, serverTimestamp } from '../config/firebase.js';
 import { subscriptionPlans } from '../modules/subscriptions.js';
 import { moduleCatalog, resolveModuleDependencies } from '../modules/catalog.js';
 import { isWorkspaceThemeId } from '../modules/workspaceThemes.js';
