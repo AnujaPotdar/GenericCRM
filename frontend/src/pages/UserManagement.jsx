@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import './UserManagement.css';
 
-const emptyEmployee = { fullName: '', email: '', password: '', phone: '', roleId: '', details: '' };
+const emptyEmployee = { fullName: '', email: '', password: '', phone: '', roleId: '', details: '', moduleIds: [] };
 
 function roleIdFromName(name, existingRoles, builtInRoleIds) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'team-role';
@@ -35,6 +35,7 @@ export default function UserManagement() {
   const isOnboardingSetup = searchParams.get('onboarding') === 'complete';
   const [employees, setEmployees] = useState([]);
   const [roles, setRoles] = useState([]);
+  const [workspaceModules, setWorkspaceModules] = useState([]);
   const [builtInRoleIds, setBuiltInRoleIds] = useState([]);
   const [permissions, setPermissions] = useState({});
   const [employeeForm, setEmployeeForm] = useState(emptyEmployee);
@@ -64,14 +65,16 @@ export default function UserManagement() {
   async function load() {
     setLoading(true);
     try {
-      const [employeeResponse, rolesResponse] = await Promise.all([
+      const [employeeResponse, rolesResponse, modulesResponse] = await Promise.all([
         api.get(`/tenants/${tenantId}/employees`),
-        api.get(`/tenants/${tenantId}/roles`)
+        api.get(`/tenants/${tenantId}/roles`),
+        api.get(`/tenants/${tenantId}/modules/effective`)
       ]);
       setEmployees(employeeResponse.data.employees || []);
       setRoles(rolesResponse.data.customRoles || []);
       setBuiltInRoleIds((rolesResponse.data.builtInRoles || []).map(({ id }) => id));
       setPermissions(rolesResponse.data.permissions || {});
+      setWorkspaceModules(modulesResponse.data.modules || []);
       setError('');
     } catch (cause) {
       setError(errorMessage(cause));
@@ -83,11 +86,37 @@ export default function UserManagement() {
   useEffect(() => { load(); }, [tenantId]);
 
   const activeRoles = roles.filter((role) => role.active !== false);
+  const selectedEmployeeRole = activeRoles.find((role) => role.id === employeeForm.roleId);
+  const employeeModuleOptions = selectedEmployeeRole
+    ? workspaceModules.filter((module) => module.permissions?.some((permission) => (
+      selectedEmployeeRole.permissions?.includes(permission)
+    )))
+    : [];
   const rows = useMemo(() => employees.filter((employee) => {
     const matchesStatus = statusFilter === 'all' || employee.status === statusFilter;
     const searchText = `${employee.fullName} ${employee.email} ${employee.phone || ''}`.toLowerCase();
     return matchesStatus && searchText.includes(search.trim().toLowerCase());
   }), [employees, search, statusFilter]);
+
+  function selectEmployeeRole(roleId) {
+    const role = activeRoles.find((item) => item.id === roleId);
+    const hasDashboard = role?.permissions?.includes('dashboard.view')
+      && workspaceModules.some((module) => module.id === 'dashboard');
+    setEmployeeForm((current) => ({
+      ...current,
+      roleId,
+      moduleIds: hasDashboard ? ['dashboard'] : []
+    }));
+  }
+
+  function toggleEmployeeModule(moduleId) {
+    setEmployeeForm((current) => ({
+      ...current,
+      moduleIds: current.moduleIds.includes(moduleId)
+        ? current.moduleIds.filter((id) => id !== moduleId)
+        : [...current.moduleIds, moduleId]
+    }));
+  }
 
   async function createEmployee(event) {
     event.preventDefault();
@@ -98,7 +127,9 @@ export default function UserManagement() {
       const { data } = await api.post(`/tenants/${tenantId}/employees`, employeeForm);
       setEmployeeForm(emptyEmployee);
       setShowEmployeeForm(false);
-      setSuccess(`Employee account created for ${data.employee.email}. Share the initial password securely; no email was sent.`);
+      setSuccess(data.employee.accountReused
+        ? `Workspace access created for ${data.employee.email}. They should sign in with their existing password; no email was sent.`
+        : `Employee account created for ${data.employee.email}. Share the initial password securely; no email was sent.`);
       await load();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -232,7 +263,7 @@ export default function UserManagement() {
                 <input type="email" required maxLength="254" autoComplete="email" value={employeeForm.email} onChange={(event) => setEmployeeForm({ ...employeeForm, email: event.target.value })} />
               </label>
               <label>
-                <span>Initial password *</span>
+                <span>Initial password (new accounts only) *</span>
                 <input type="password" required minLength="6" maxLength="128" autoComplete="new-password" value={employeeForm.password} onChange={(event) => setEmployeeForm({ ...employeeForm, password: event.target.value })} />
               </label>
               <label>
@@ -241,11 +272,33 @@ export default function UserManagement() {
               </label>
               <label>
                 <span>Assigned role *</span>
-                <select required value={employeeForm.roleId} onChange={(event) => setEmployeeForm({ ...employeeForm, roleId: event.target.value })}>
+                <select required value={employeeForm.roleId} onChange={(event) => selectEmployeeRole(event.target.value)}>
                   <option value="">Choose an active role</option>
                   {activeRoles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
                 </select>
               </label>
+              <fieldset className="employee-module-picker">
+                <legend>Workspace modules</legend>
+                <p>Select which enabled modules this employee can access. Their assigned role still controls what they can do within each module.</p>
+                {!selectedEmployeeRole ? (
+                  <small>Choose a role to see available modules.</small>
+                ) : employeeModuleOptions.length === 0 ? (
+                  <small>This role has no permissions for the enabled workspace modules.</small>
+                ) : (
+                  <div className="employee-module-grid">
+                    {employeeModuleOptions.map((module) => (
+                      <label key={module.id}>
+                        <input
+                          type="checkbox"
+                          checked={employeeForm.moduleIds.includes(module.id)}
+                          onChange={() => toggleEmployeeModule(module.id)}
+                        />
+                        <span>{module.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
               <label className="employee-details-field">
                 <span>Optional employee details</span>
                 <textarea rows="3" maxLength="2000" placeholder="Job title, department, or other notes" value={employeeForm.details} onChange={(event) => setEmployeeForm({ ...employeeForm, details: event.target.value })} />
