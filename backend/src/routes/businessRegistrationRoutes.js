@@ -72,12 +72,16 @@ router.post('/platform/business-categories', adminGuard, asyncHandler(async (req
 }));
 
 router.post('/business-registration-requests', asyncHandler(async (req, res) => {
-  const customCategories = await getFirestore().collection('platformBusinessCategories').get();
-  const allowedCategoryIds = new Set([
-    ...businessCategoryCatalog.map(({ id }) => id),
-    ...customCategories.docs.map((doc) => doc.id)
-  ]);
-  const validation = validateBusinessRegistration(req.body, allowedCategoryIds);
+  let validation = validateBusinessRegistration(req.body);
+  if (validation.error?.code === 'INVALID_CATEGORY') {
+    const customCategories = await getFirestore().collection('platformBusinessCategories').get();
+    const allowedCategoryIds = new Set([
+      ...businessCategoryCatalog.map(({ id }) => id),
+      ...customCategories.docs.map((doc) => doc.id)
+    ]);
+    validation = validateBusinessRegistration(req.body, allowedCategoryIds);
+  }
+
   if (validation.error) {
     return res.status(400).json({ error: validation.error });
   }
