@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
@@ -124,7 +125,7 @@ export default function Customers() {
   return (
     <main className="module-page customer-page">
       <p className="eyebrow">Core module</p>
-      <h1>{tenantId === 'demo' ? 'Customers' : `Customers · ${tenantId}`}</h1>
+      <h1>Customers</h1>
       {tenantId === 'demo' && (
         <div className="customer-workspace-callout">
           Open a tenant workspace before loading or creating customers.
@@ -170,7 +171,7 @@ export default function Customers() {
             <label>Name<input required minLength="2" maxLength="120" value={customerForm.name} onChange={(event) => setCustomerForm({ ...customerForm, name: event.target.value })} /></label>
             <label>Email<input type="email" maxLength="160" value={customerForm.email} onChange={(event) => setCustomerForm({ ...customerForm, email: event.target.value })} /></label>
             <label>Phone<input maxLength="40" value={customerForm.phone} onChange={(event) => setCustomerForm({ ...customerForm, phone: event.target.value })} /></label>
-            <label>Status<select value={customerForm.status} onChange={(event) => setCustomerForm({ ...customerForm, status: event.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+            <label>Status<Select value={customerForm.status} onChange={(event) => setCustomerForm({ ...customerForm, status: event.target.value })}><option value="active">Active</option><option value="inactive">Inactive</option></Select></label>
             <button>Save profile</button>
           </form>
           <CustomFieldRecordEditor
@@ -186,12 +187,12 @@ export default function Customers() {
           <div className="customer-activity-layout">
             <form className="customer-activity-form" onSubmit={addActivity}>
               <h3>Log an interaction</h3>
-              <select value={activityForm.type} onChange={(event) => setActivityForm({ ...activityForm, type: event.target.value })}>
+              <Select value={activityForm.type} onChange={(event) => setActivityForm({ ...activityForm, type: event.target.value })}>
                 <option value="note">Note</option>
                 <option value="call">Call</option>
                 <option value="email">Email</option>
                 <option value="meeting">Meeting</option>
-              </select>
+              </Select>
               <input required minLength="2" maxLength="160" placeholder="Summary" value={activityForm.summary} onChange={(event) => setActivityForm({ ...activityForm, summary: event.target.value })} />
               <textarea maxLength="2000" rows="3" placeholder="Details (optional)" value={activityForm.details} onChange={(event) => setActivityForm({ ...activityForm, details: event.target.value })} />
               <button>Save interaction</button>

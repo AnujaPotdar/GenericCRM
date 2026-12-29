@@ -5,32 +5,90 @@ const capabilities = [
   {
     icon: 'fa-solid fa-users',
     tone: 'p1',
+    eyebrow: 'Customer relationships',
     title: 'CRM & Relationships',
     detail: 'Track customers, deals, follow-up tasks, and full activity history in one organized timeline.',
+    action: 'Explore CRM & deals',
+    preview: 'relationships',
   },
   {
     icon: 'fa-solid fa-boxes-stacked',
     tone: 'p2',
+    eyebrow: 'Operations & inventory',
     title: 'Daily Operations',
     detail: 'Manage inventory, suppliers, purchases, returns, sales invoices, and physical stock counts.',
+    action: 'Manage operations',
+    preview: 'operations',
   },
   {
     icon: 'fa-solid fa-chart-pie',
     tone: 'p3',
+    eyebrow: 'Financial intelligence',
     title: 'Finance & Insights',
     detail: 'Monitor revenue, expenses, receivables, tax settings, accounts, and industry workflows.',
+    action: 'View financial insights',
+    preview: 'finance',
   },
 ];
 
 const industries = [
-  ['fa-solid fa-gem', 'Jewellery'],
-  ['fa-solid fa-shirt', 'Clothing'],
-  ['fa-solid fa-hotel', 'Hotels'],
-  ['fa-solid fa-utensils', 'Restaurants'],
-  ['fa-solid fa-basket-shopping', 'Grocery'],
-  ['fa-solid fa-microchip', 'Electronics'],
-  ['fa-solid fa-kit-medical', 'Medical'],
+  ['fa-solid fa-gem', 'Jewellery', 'p1'],
+  ['fa-solid fa-shirt', 'Clothing', 'p2'],
+  ['fa-solid fa-hotel', 'Hotels', 'p3'],
+  ['fa-solid fa-utensils', 'Restaurants', 'p4'],
+  ['fa-solid fa-basket-shopping', 'Grocery', 'p3'],
+  ['fa-solid fa-microchip', 'Electronics', 'p2'],
+  ['fa-solid fa-kit-medical', 'Medical', 'p4'],
 ];
+
+function CapabilityPreview({ type }) {
+  if (type === 'relationships') {
+    return (
+      <div className="ix-cap-preview ix-preview-relationships" aria-hidden="true">
+        <div className="ix-preview-contact">
+          <span className="ix-preview-avatar">S</span>
+          <span><strong>Sarah K.</strong><i /></span>
+        </div>
+        <div className="ix-preview-timeline">
+          <span className="ix-preview-timeline-dot"><i className="fa-solid fa-clock" /></span>
+          <span>In Progress · ₹1.5L</span>
+        </div>
+        <div className="ix-preview-timeline">
+          <span className="ix-preview-timeline-dot is-muted"><i className="fa-solid fa-calendar-check" /></span>
+          <span>Follow-up scheduled</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === 'operations') {
+    return (
+      <div className="ix-cap-preview ix-preview-operations" aria-hidden="true">
+        <div className="ix-preview-stock-head"><span>Stock level</span><strong>92%</strong></div>
+        <div className="ix-preview-stock-bar"><span /></div>
+        <div className="ix-preview-stock-row"><span>Inventory</span><b>In transit</b></div>
+        <div className="ix-preview-stock-row">
+          <span>Suppliers</span>
+          <span className="ix-preview-avatars"><i /><i /><i /></span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ix-cap-preview ix-preview-finance" aria-hidden="true">
+      <div className="ix-preview-revenue">
+        <span>Revenue</span>
+        <strong>₹5,000.00</strong>
+        <svg viewBox="0 0 160 48"><path d="M3 40c18-10 22-21 38-15s22 12 38 1 24 11 40 1 24-19 38-25" /></svg>
+      </div>
+      <div className="ix-preview-expenses">
+        <span className="ix-preview-donut" />
+        <span><strong>Expenses</strong><small>Tax &amp; receivables</small></span>
+      </div>
+    </div>
+  );
+}
 
 export default function LandingPage() {
   const [getStartedOpen, setGetStartedOpen] = useState('');
@@ -137,21 +195,37 @@ export default function LandingPage() {
 
       <section className="ix-industry-strip" id="industries" aria-label="Supported business categories">
         <span className="ix-strip-label">Built for:</span>
-        {industries.map(([icon, label]) => (
-          <span className="ix-industry-pill" key={label}>
-            <i className={icon} aria-hidden="true" /> {label}
-          </span>
-        ))}
+        <ul className="ix-industry-pills">
+          {industries.map(([icon, label, tone]) => (
+            <li className={`ix-industry-pill ${tone}`} key={label}>
+              <i className={icon} aria-hidden="true" /> {label}
+            </li>
+          ))}
+        </ul>
+        <Link className="ix-explore-industries" to="/register-business">
+          Explore industries <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+        </Link>
       </section>
 
       <section className="ix-cap-grid" id="capabilities" aria-label="Platform capabilities">
         {capabilities.map((cap) => (
           <article className="ix-cap-card" key={cap.title}>
-            <span className={`ix-cap-icon ${cap.tone}`}>
-              <i className={cap.icon} aria-hidden="true" />
-            </span>
-            <h2>{cap.title}</h2>
-            <p>{cap.detail}</p>
+            <div className="ix-cap-copy">
+              <div className="ix-cap-heading">
+                <span className={`ix-cap-icon ${cap.tone}`}>
+                  <i className={cap.icon} aria-hidden="true" />
+                </span>
+                <div>
+                  <span className="ix-cap-eyebrow">{cap.eyebrow}</span>
+                  <h2>{cap.title}</h2>
+                </div>
+              </div>
+              <p>{cap.detail}</p>
+              <Link className={`ix-cap-action ${cap.tone}`} to="/login">
+                {cap.action} <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+              </Link>
+            </div>
+            <CapabilityPreview type={cap.preview} />
           </article>
         ))}
       </section>

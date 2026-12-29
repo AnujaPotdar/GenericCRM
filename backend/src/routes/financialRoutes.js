@@ -7,7 +7,7 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { getFirestore, serverTimestamp } from '../config/firebase.js';
 import { normalBalanceDelta, normalizeAccountBalance, systemLedgerAccounts } from '../modules/ledgerPosting.js';
 import { roundMoney } from '../modules/inventoryCosting.js';
-import { buildActivityReport, buildBalanceSheet, buildPayablesAging, buildReceivablesAging, buildTrialBalance } from '../modules/financialStatements.js';
+import { buildActivityReport, buildActivityReportByPeriod, buildBalanceSheet, buildPayablesAging, buildReceivablesAging, buildTrialBalance } from '../modules/financialStatements.js';
 
 const router = Router();
 const guarded = [authenticate, tenantContext, requireTenantMembership];
@@ -300,9 +300,15 @@ router.post('/tenants/:tenantId/journal-entries/:entryId/reverse', guarded, requ
 router.get('/tenants/:tenantId/reports/activity', guarded, requirePermission('reports.view'), asyncHandler(async (req, res) => {
   const from = dateParam(req.query.from);
   const to = dateParam(req.query.to);
+  const groupBy = req.query.groupBy;
   if (!from || !to || from > to) {
     return res.status(400).json({
       error: { code: 'INVALID_REPORT_DATE_RANGE', message: 'Provide valid from and to dates with from on or before to.' }
+    });
+  }
+  if (groupBy !== undefined && !['day', 'month', 'year'].includes(groupBy)) {
+    return res.status(400).json({
+      error: { code: 'INVALID_REPORT_GROUPING', message: 'Choose day, month, or year for report grouping.' }
     });
   }
   const endExclusive = new Date(to);
@@ -331,6 +337,12 @@ router.get('/tenants/:tenantId/reports/activity', guarded, requirePermission('re
 
   res.json({
     range: { from: req.query.from, to: req.query.to },
+    ...(groupBy ? { groupBy, periodBreakdown: buildActivityReportByPeriod(
+      invoiceSnapshot.docs.map((doc) => doc.data()),
+      returnSnapshot.docs.map((doc) => doc.data()),
+      expenseSnapshot.docs.map((doc) => doc.data()),
+      groupBy
+    ) } : {}),
     ...report
   });
 }));

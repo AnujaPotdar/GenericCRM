@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import './UserManagement.css';
@@ -243,10 +244,10 @@ export default function UserManagement() {
               </label>
               <label>
                 <span>Assigned role *</span>
-                <select required value={employeeForm.roleId} onChange={(event) => setEmployeeForm({ ...employeeForm, roleId: event.target.value })}>
+                <Select loading={loading} required value={employeeForm.roleId} onChange={(event) => setEmployeeForm({ ...employeeForm, roleId: event.target.value })}>
                   <option value="">Choose an active role</option>
                   {activeRoles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="employee-details-field">
                 <span>Optional employee details</span>
@@ -268,11 +269,11 @@ export default function UserManagement() {
           <div><h2>Team members</h2><p>Employee accounts and workspace access.</p></div>
           <div className="employee-filters">
             <input type="search" aria-label="Search employees" placeholder="Search employees" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <select aria-label="Filter employees by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+            <Select aria-label="Filter employees by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="deactivated">Deactivated</option>
-            </select>
+            </Select>
           </div>
         </div>
         {loading ? <p className="employee-empty">Loading employees…</p> : rows.length === 0 ? (
@@ -293,7 +294,8 @@ export default function UserManagement() {
                   </div>
                   <div className="employee-contact-cell"><span>{row.email}</span>{row.phone && <small>{row.phone}</small>}</div>
                   <div className="employee-role-cell">
-                    <select
+                    <Select
+                      loading={loading}
                       aria-label={`Role for ${row.fullName || row.email}`}
                       value={row.roleIds?.[0] || ''}
                       disabled={isBusy}
@@ -301,7 +303,7 @@ export default function UserManagement() {
                     >
                       {role && role.active === false && <option value={role.id} disabled>{role.name} (inactive)</option>}
                       {activeRoles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                    </select>
+                    </Select>
                   </div>
                   <span className={`employee-status ${row.status}`}>{employeeStatus(row.status)}</span>
                   <div className="employee-actions">

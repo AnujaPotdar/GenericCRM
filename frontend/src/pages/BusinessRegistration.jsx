@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import ThemePalettePicker from '../components/ThemePalettePicker';
@@ -228,9 +229,9 @@ export default function BusinessRegistration() {
               <label>Password<input required type="password" autoComplete="current-password" minLength="8" maxLength="128" value={form.password} onChange={(event) => setForm({ ...form, password: event.target.value })} /><small>If this email already has an account, enter its current password to confirm ownership.</small></label>
               <label>Phone<input maxLength="40" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
               <label>Currency
-                <select required value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value })}>
+                <Select required value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value })}>
                   {currencies.map(([code, name]) => <option value={code} key={code}>{code} — {name}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="wide">Business address<textarea maxLength="300" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} /></label>
             </div>

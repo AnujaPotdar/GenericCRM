@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -74,7 +75,7 @@ export default function Tasks() {
   return (
     <main className="module-page crm-page">
       <p className="eyebrow">CRM · Follow-ups</p>
-      <h1>Tasks · {tenantId}</h1>
+      <h1>Tasks</h1>
       <p className="crm-intro">Create reminders linked to a customer or deal and track completion.</p>
       <section className="crm-summary task-summary">
         <div><span>Open tasks</span><strong>{openCount}</strong></div>
@@ -86,19 +87,19 @@ export default function Tasks() {
         <input required minLength="2" maxLength="160" placeholder="Task title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
         <input maxLength="2000" placeholder="Description (optional)" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         <input type="date" aria-label="Due date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} />
-        <select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
+        <Select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
           <option value="low">Low priority</option>
           <option value="normal">Normal priority</option>
           <option value="high">High priority</option>
-        </select>
-        <select value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
+        </Select>
+        <Select loading={loading} value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
           <option value="">No linked customer</option>
           {customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
-        </select>
-        <select value={form.dealId} onChange={(event) => setForm({ ...form, dealId: event.target.value })}>
+        </Select>
+        <Select loading={loading} value={form.dealId} onChange={(event) => setForm({ ...form, dealId: event.target.value })}>
           <option value="">No linked deal</option>
           {deals.map((deal) => <option value={deal.id} key={deal.id}>{deal.title}</option>)}
-        </select>
+        </Select>
         <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button disabled={saving}>{saving ? 'Saving…' : 'Add task'}</button>
       </form>
@@ -113,9 +114,9 @@ export default function Tasks() {
             <span>{task.dueDate || 'No due date'}</span>
             <span className={`priority ${task.priority}`}>{task.priority}</span>
             <span>{task.dealTitle || task.customerName || '—'}</span>
-            <select aria-label={`Status for ${task.title}`} value={task.status} onChange={(event) => updateStatus(task.id, event.target.value)}>
+            <Select aria-label={`Status for ${task.title}`} value={task.status} onChange={(event) => updateStatus(task.id, event.target.value)}>
               {statuses.map((status) => <option value={status} key={status}>{status.replace('_', ' ')}</option>)}
-            </select>
+            </Select>
             <CustomFieldRecordEditor
               tenantId={tenantId}
               module="tasks"

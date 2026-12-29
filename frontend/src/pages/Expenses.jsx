@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -53,15 +54,15 @@ export default function Expenses() {
   return (
     <main className="module-page expense-page">
       <p className="eyebrow">Finance module</p>
-      <h1>Expenses · {tenantId}</h1>
+      <h1>Expenses</h1>
       <div className="expense-total"><span>Posted expense total</span><strong>{total.toFixed(2)}</strong></div>
       <form className="expense-form" onSubmit={createExpense}>
         <input required minLength="2" placeholder="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         <input required minLength="2" placeholder="Category" value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} />
         <input required type="number" min="0.01" step="0.01" placeholder="Amount" value={form.amount} onChange={(event) => setForm({ ...form, amount: event.target.value })} />
-        <select aria-label="Payment account" value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}>
+        <Select aria-label="Payment account" value={form.paymentMethod} onChange={(event) => setForm({ ...form, paymentMethod: event.target.value })}>
           <option value="cash">Cash</option><option value="bank">Bank</option>
-        </select>
+        </Select>
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
         <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
         <button disabled={saving}>{saving ? 'Saving…' : 'Record expense'}</button>

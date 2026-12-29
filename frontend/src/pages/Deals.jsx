@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -80,7 +81,7 @@ export default function Deals() {
   return (
     <main className="module-page crm-page">
       <p className="eyebrow">CRM · Sales pipeline</p>
-      <h1>Deals · {tenantId}</h1>
+      <h1>Deals</h1>
       <p className="crm-intro">Track opportunities from initial lead through close.</p>
 
       <section className="crm-summary">
@@ -91,10 +92,10 @@ export default function Deals() {
 
       <form className="crm-form deals-form" onSubmit={createDeal}>
         <input required minLength="2" maxLength="160" placeholder="Deal title" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
-        <select value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
+        <Select loading={loading} value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
           <option value="">No linked customer</option>
           {customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
-        </select>
+        </Select>
         <input required type="number" min="0" step="0.01" placeholder="Deal value" value={form.value} onChange={(event) => setForm({ ...form, value: event.target.value })} />
         <input type="date" aria-label="Expected close date" value={form.expectedCloseDate} onChange={(event) => setForm({ ...form, expectedCloseDate: event.target.value })} />
         <input maxLength="2000" placeholder="Notes (optional)" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
@@ -112,9 +113,9 @@ export default function Deals() {
             <span>{deal.customerName || '—'}</span>
             <strong>{Number(deal.value || 0).toFixed(2)}</strong>
             <span>{deal.expectedCloseDate || '—'}</span>
-            <select aria-label={`Stage for ${deal.title}`} value={deal.stage} onChange={(event) => updateStage(deal.id, event.target.value)}>
+            <Select aria-label={`Stage for ${deal.title}`} value={deal.stage} onChange={(event) => updateStage(deal.id, event.target.value)}>
               {stages.map((stage) => <option value={stage} key={stage}>{stage.replace('_', ' ')}</option>)}
-            </select>
+            </Select>
             <CustomFieldRecordEditor
               tenantId={tenantId}
               module="deals"

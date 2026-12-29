@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import './HotelBookings.css';
@@ -166,7 +167,7 @@ export default function HotelBookings({ tenantId }) {
   return (
     <main className="module-page hotel-bookings-page">
       <p className="eyebrow">Hotel sales &amp; bookings</p>
-      <h1>Rooms &amp; Reservations · {tenantId}</h1>
+      <h1>Rooms &amp; Reservations</h1>
       <p className="crm-intro">Bookings use room availability and nightly rates. Hotel sales do not consume product inventory.</p>
       {error && <p className="setup-error" role="alert">{error}</p>}
       {notice && <p className="saved-state" role="status">{notice}</p>}
@@ -216,15 +217,15 @@ export default function HotelBookings({ tenantId }) {
       <section className="hotel-booking-card">
         <h2>Create reservation</h2>
         <form className="hotel-reservation-form" onSubmit={createBooking}>
-          <label>Customer<select required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
+          <label>Customer<Select loading={loading} required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
             <option value="">Select customer</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
-          </select></label>
+          </Select></label>
           <label>Check-in<input required type="date" value={form.checkIn} onChange={(event) => setForm({ ...form, checkIn: event.target.value })} /></label>
           <label>Check-out<input required type="date" value={form.checkOut} onChange={(event) => setForm({ ...form, checkOut: event.target.value })} /></label>
           <label>Guests<input required type="number" min="1" max="100" step="1" value={form.guests} onChange={(event) => setForm({ ...form, guests: event.target.value })} /></label>
-          <label>Available room<select required value={form.roomId} onChange={(event) => setForm({ ...form, roomId: event.target.value, serviceIds: [] })}>
+          <label>Available room<Select loading={loading} required value={form.roomId} onChange={(event) => setForm({ ...form, roomId: event.target.value, serviceIds: [] })}>
             <option value="">Select available room</option>{availableRooms.filter((room) => room.status !== 'inactive').map((room) => <option value={room.id} key={room.id}>Room {room.number} · {room.category} · {Number(room.nightlyRate).toFixed(2)} / night</option>)}
-          </select></label>
+          </Select></label>
           {selectedRoom?.services?.length > 0 && <fieldset className="hotel-service-picker">
             <legend>Additional services</legend>
             {selectedRoom.services.map((service) => (
@@ -240,9 +241,9 @@ export default function HotelBookings({ tenantId }) {
             ))}
           </fieldset>}
           <label>Discount (%)<input type="number" min="0" max="100" step="0.01" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} /></label>
-          <label>Tax rate<select value={form.taxRateId} onChange={(event) => setForm({ ...form, taxRateId: event.target.value })}>
+          <label>Tax rate<Select loading={loading} value={form.taxRateId} onChange={(event) => setForm({ ...form, taxRateId: event.target.value })}>
             <option value="">Default tax</option>{taxSettings.rates.filter((rate) => rate.active !== false).map((rate) => <option value={rate.id} key={rate.id}>{rate.name} · {Number(rate.rate).toFixed(2)}%</option>)}
-          </select></label>
+          </Select></label>
           <button type="submit" className="hotel-primary-action" disabled={saving}>
             <i className="fa-solid fa-calendar-check" aria-hidden="true" />
             {saving ? 'Saving reservation…' : 'Confirm reservation'}

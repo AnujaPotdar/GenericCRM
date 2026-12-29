@@ -229,7 +229,7 @@ export default function ModuleReport({ tenantId, reportType, enabledModules }) {
       <p className="eyebrow">Business intelligence</p>
       <div className="report-title-row">
         <div>
-          <h1>{report?.title || 'Module report'} · {tenantId}</h1>
+          <h1>{report?.title || 'Module report'}</h1>
           {report?.summary && <p className="crm-intro">{report.summary}</p>}
         </div>
         <button type="button" className="report-print-button print-hide" disabled={!report || loading} onClick={printReport}>

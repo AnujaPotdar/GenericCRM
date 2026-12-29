@@ -59,7 +59,7 @@ export default function Suppliers() {
   return (
     <main className="module-page customer-page">
       <p className="eyebrow">Core module</p>
-      <h1>{tenantId === 'demo' ? 'Suppliers' : `Suppliers · ${tenantId}`}</h1>
+      <h1>Suppliers</h1>
       {tenantId === 'demo' && <div className="customer-workspace-callout">Open a tenant workspace before loading or creating suppliers.</div>}
       <form className="supplier-form" onSubmit={createSupplier}>
         <input required minLength="2" placeholder="Supplier name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />

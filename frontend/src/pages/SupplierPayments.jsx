@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -97,7 +98,7 @@ export default function SupplierPayments() {
   return (
     <main className="module-page supplier-finance-page">
       <p className="eyebrow">Purchases module</p>
-      <h1>Supplier payments · {tenantId}</h1>
+      <h1>Supplier payments</h1>
       <section className="supplier-finance-summary">
         <div><span>Outstanding purchase balances</span><strong>{pendingTotal.toFixed(2)}</strong></div>
         <div><span>Available supplier credits</span><strong>{creditTotal.toFixed(2)}</strong></div>
@@ -108,20 +109,20 @@ export default function SupplierPayments() {
           <h2>Record payment</h2>
           <form className="supplier-finance-form" onSubmit={submitPayment}>
             <label>Purchase
-              <select required value={paymentForm.purchaseId} onChange={(event) => setPaymentForm({ ...paymentForm, purchaseId: event.target.value })}>
+              <Select loading={loading} required value={paymentForm.purchaseId} onChange={(event) => setPaymentForm({ ...paymentForm, purchaseId: event.target.value })}>
                 <option value="">Select an outstanding purchase</option>
                 {openPurchases.map((purchase) => (
                   <option value={purchase.id} key={purchase.id}>
                     {purchase.reference || purchase.id} · {purchase.supplierName || purchase.supplierId} · due {getBalance(purchase).toFixed(2)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>Amount<input required type="number" min="0.01" step="0.01" placeholder="Payment amount" value={paymentForm.amount} onChange={(event) => setPaymentForm({ ...paymentForm, amount: event.target.value })} /></label>
             <label>Method
-              <select value={paymentForm.method} onChange={(event) => setPaymentForm({ ...paymentForm, method: event.target.value })}>
+              <Select value={paymentForm.method} onChange={(event) => setPaymentForm({ ...paymentForm, method: event.target.value })}>
                 <option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank</option><option value="upi">UPI</option><option value="other">Other</option>
-              </select>
+              </Select>
             </label>
             <label>Reference<input maxLength="80" placeholder="Optional reference" value={paymentForm.reference} onChange={(event) => setPaymentForm({ ...paymentForm, reference: event.target.value })} /></label>
             <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />
@@ -133,7 +134,8 @@ export default function SupplierPayments() {
           <h2>Apply supplier credit</h2>
           <form className="supplier-finance-form" onSubmit={submitCreditApplication}>
             <label>Supplier
-              <select
+              <Select
+                loading={loading}
                 required
                 value={applicationForm.supplierId}
                 onChange={(event) => setApplicationForm({ ...emptyApplication, supplierId: event.target.value })}
@@ -142,10 +144,11 @@ export default function SupplierPayments() {
                 {suppliers.filter((supplier) => Number(supplier.creditBalance || 0) > 0).map((supplier) => (
                   <option value={supplier.id} key={supplier.id}>{supplier.name} · credit {Number(supplier.creditBalance).toFixed(2)}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>Open purchase
-              <select
+              <Select
+                loading={loading}
                 required
                 value={applicationForm.purchaseId}
                 onChange={(event) => setApplicationForm({ ...applicationForm, purchaseId: event.target.value })}
@@ -157,7 +160,7 @@ export default function SupplierPayments() {
                     {purchase.reference || purchase.id} · due {getBalance(purchase).toFixed(2)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>Amount<input required type="number" min="0.01" step="0.01" placeholder="Credit to apply" value={applicationForm.amount} onChange={(event) => setApplicationForm({ ...applicationForm, amount: event.target.value })} /></label>
             <label>Reference<input maxLength="80" placeholder="Optional reference" value={applicationForm.reference} onChange={(event) => setApplicationForm({ ...applicationForm, reference: event.target.value })} /></label>

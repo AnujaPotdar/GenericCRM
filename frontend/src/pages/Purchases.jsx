@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -243,22 +244,22 @@ export default function Purchases() {
   return (
     <main className="module-page purchase-page">
       <p className="eyebrow">Core module</p>
-      <h1>Purchasing & Receiving · {tenantId}</h1>
+      <h1>Purchasing & Receiving</h1>
       <section className="purchase-order-panel">
         <div className="purchase-order-heading">
           <div><p className="eyebrow">Procurement</p><h2>Create purchase order</h2></div>
           <span>Receiving updates stock and accounts payable.</span>
         </div>
         <form className="purchase-form purchase-order-form" onSubmit={createPurchaseOrder}>
-          <select required value={orderForm.supplierId} onChange={(event) => setOrderForm({ ...orderForm, supplierId: event.target.value })}>
+          <Select loading={loading} required value={orderForm.supplierId} onChange={(event) => setOrderForm({ ...orderForm, supplierId: event.target.value })}>
             <option value="">Supplier</option>{suppliers.map((supplier) => <option value={supplier.id} key={supplier.id}>{supplier.name}</option>)}
-          </select>
+          </Select>
           <input maxLength="80" placeholder="PO reference" value={orderForm.reference} onChange={(event) => setOrderForm({ ...orderForm, reference: event.target.value })} />
           <div className="purchase-order-line-entry">
-            <select aria-label="Purchase order product" value={orderLine.productId} onChange={(event) => setOrderLine({ ...orderLine, productId: event.target.value })}>
+            <Select loading={loading} aria-label="Purchase order product" value={orderLine.productId} onChange={(event) => setOrderLine({ ...orderLine, productId: event.target.value })}>
               <option value="">Product</option>{products.filter((product) => product.status !== 'inactive').map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
               <option value={NEW_PRODUCT}>+ Create new product</option>
-            </select>
+            </Select>
             <input aria-label="Ordered quantity" type="number" min="0.01" step="0.01" placeholder="Quantity" value={orderLine.quantity} onChange={(event) => setOrderLine({ ...orderLine, quantity: event.target.value })} />
             <input aria-label="Unit cost" type="number" min="0" step="0.01" placeholder="Unit cost" value={orderLine.unitCost} onChange={(event) => setOrderLine({ ...orderLine, unitCost: event.target.value })} />
             <button type="button" className="secondary-button" onClick={addPurchaseOrderLine}>Add item</button>
@@ -307,15 +308,15 @@ export default function Purchases() {
 
       <h2 className="direct-purchase-heading">Post an immediate purchase</h2>
       <form className="purchase-form purchase-direct-form" onSubmit={createPurchase}>
-        <select required value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value })}>
+        <Select loading={loading} required value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value })}>
           <option value="">Supplier</option>
           {suppliers.map((supplier) => <option value={supplier.id} key={supplier.id}>{supplier.name}</option>)}
-        </select>
-        <select required value={form.productId} onChange={(event) => setForm({ ...form, productId: event.target.value })}>
+        </Select>
+        <Select loading={loading} required value={form.productId} onChange={(event) => setForm({ ...form, productId: event.target.value })}>
           <option value="">Product</option>
           {products.map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
           <option value={NEW_PRODUCT}>+ Create new product</option>
-        </select>
+        </Select>
         <input required type="number" min="0.01" step="0.01" placeholder="Quantity" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} />
         <input required type="number" min="0" step="0.01" placeholder="Unit cost" value={form.unitCost} onChange={(event) => setForm({ ...form, unitCost: event.target.value })} />
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />

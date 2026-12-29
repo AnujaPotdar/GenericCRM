@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, CustomFieldValues, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -184,28 +185,28 @@ export default function Invoices({ categoryId = 'general', pricingConfig = {}, r
   return (
     <main className="module-page invoice-page">
       <p className="eyebrow">Sales module</p>
-      <h1>{readOnly ? 'Hotel Invoices' : 'Sales & Invoices'} · {tenantId}</h1>
+      <h1>{readOnly ? 'Hotel Invoices' : 'Sales & Invoices'}</h1>
       {readOnly && categoryId === 'hotel' && <p className="tax-mode-note">Hotel invoices are created from checked-out bookings and preserve the stay dates, nights, room rates, services, discounts, and taxes used for the bill.</p>}
       {!readOnly && <Link className="tax-settings-link" to={`/tenants/${tenantId}/taxes`}>Configure tax rates</Link>}
       {!readOnly && <form className="invoice-form" onSubmit={createDraft}>
-        <select required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
+        <Select loading={loading} required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })}>
           <option value="">Customer</option>
           {customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
-        </select>
-        <select required value={form.productId} onChange={(event) => {
+        </Select>
+        <Select loading={loading} required value={form.productId} onChange={(event) => {
           const productId = event.target.value;
           const product = products.find((item) => item.id === productId);
           setForm({ ...form, productId, unitPrice: product ? String(product.price) : '' });
         }}>
           <option value="">Product</option>
           {products.map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
-        </select>
+        </Select>
         <input required type="number" min="0.01" step="0.01" placeholder="Quantity" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} />
         {categoryId === 'jewellery' ? (
           <>
-            <label>Metal<select required value={form.metalType} onChange={(event) => setForm({ ...form, metalType: event.target.value })}>
+            <label>Metal<Select loading={loading} required value={form.metalType} onChange={(event) => setForm({ ...form, metalType: event.target.value })}>
               {availableMetals.map(([metal, rate]) => <option value={metal} key={metal}>{metal} · {Number(rate).toFixed(2)} / g</option>)}
-            </select></label>
+            </Select></label>
             <input required type="number" min="0.01" max="100" step="0.01" placeholder="Purity (%)" value={form.purity} onChange={(event) => setForm({ ...form, purity: event.target.value })} />
             <input required type="number" min="0.001" step="0.001" placeholder="Gross weight (g)" value={form.grossWeight} onChange={(event) => setForm({ ...form, grossWeight: event.target.value })} />
             <input required type="number" min="0.001" step="0.001" placeholder="Net weight (g)" value={form.netWeight} onChange={(event) => setForm({ ...form, netWeight: event.target.value })} />
@@ -227,12 +228,12 @@ export default function Invoices({ categoryId = 'general', pricingConfig = {}, r
             <input type="number" min="0" max="100" step="0.01" placeholder="Discount (%)" value={form.discountPercent} onChange={(event) => setForm({ ...form, discountPercent: event.target.value })} />
           </>
         )}
-        <select value={form.taxRateId} onChange={(event) => setForm({ ...form, taxRateId: event.target.value })}>
+        <Select loading={loading} value={form.taxRateId} onChange={(event) => setForm({ ...form, taxRateId: event.target.value })}>
           <option value="">No tax</option>
           {taxSettings.rates.filter((rate) => rate.active).map((rate) => (
             <option value={rate.id} key={rate.id}>{rate.name} · {Number(rate.rate).toFixed(2)}%</option>
           ))}
-        </select>
+        </Select>
         <input placeholder="Reference" value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
         <input required type="date" aria-label="Due date" value={form.dueDate} onChange={(event) => setForm({ ...form, dueDate: event.target.value })} />
         <CustomFieldInputs fields={customFields} values={customValues} onChange={setCustomValues} loading={customFieldsLoading} error={customFieldsError} />

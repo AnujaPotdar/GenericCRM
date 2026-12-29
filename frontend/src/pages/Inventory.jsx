@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import { CustomFieldInputs, CustomFieldRecordEditor, useCustomFieldDefinitions } from '../components/CustomFields';
@@ -135,7 +136,7 @@ export default function Inventory() {
   return (
     <main className="module-page inventory-page">
       <p className="eyebrow">Core module</p>
-      <h1>Products & Inventory · {tenantId}</h1>
+      <h1>Products & Inventory</h1>
       <form className="inventory-form" onSubmit={createProduct}>
         <input required minLength="2" placeholder="Product name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
         <input placeholder="SKU" value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} />
@@ -181,9 +182,9 @@ export default function Inventory() {
       <section className="stock-count-panel">
         <div className="stock-count-heading"><div><p className="eyebrow">Inventory control</p><h2>Physical stock count</h2></div><span>Variances post to inventory and the ledger together.</span></div>
         <div className="stock-count-add">
-          <select aria-label="Counted product" value={countLine.productId} onChange={(event) => setCountLine({ ...countLine, productId: event.target.value })}>
+          <Select loading={loading} aria-label="Counted product" value={countLine.productId} onChange={(event) => setCountLine({ ...countLine, productId: event.target.value })}>
             <option value="">Select product</option>{products.filter((product) => product.status !== 'inactive').map((product) => <option value={product.id} key={product.id}>{product.name}</option>)}
-          </select>
+          </Select>
           <input aria-label="Counted quantity" type="number" min="0" step="0.01" placeholder="Counted quantity" value={countLine.countedQuantity} onChange={(event) => setCountLine({ ...countLine, countedQuantity: event.target.value })} />
           <button type="button" className="secondary-button" onClick={addCountLine}>Add count line</button>
         </div>

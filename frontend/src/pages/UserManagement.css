@@ -22,7 +22,7 @@
 .employee-page-heading p,
 .employee-panel-heading p {
   margin: 6px 0 0;
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -38,8 +38,8 @@
 }
 
 .employee-primary-button {
-  border: 1px solid var(--ink, #201917);
-  background: var(--ink, #201917);
+  border: 1px solid var(--brand-primary, var(--primary));
+  background: var(--brand-primary, var(--primary));
   color: #fff;
 }
 
@@ -58,7 +58,7 @@
 .employee-text-button {
   border: 0;
   background: transparent;
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
 }
 
 .employee-primary-button:disabled,
@@ -141,7 +141,7 @@
 .employee-inline-note,
 .employee-empty {
   margin: 12px 0 0;
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
   font-size: 12px;
 }
 
@@ -173,7 +173,7 @@
 
 .employee-table-header {
   min-height: 38px;
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
@@ -202,7 +202,7 @@
 .employee-name-cell small,
 .employee-contact-cell small,
 .employee-role-row small {
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -252,7 +252,7 @@
 }
 
 .employee-delivery {
-  color: var(--muted, #77746f);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -290,7 +290,7 @@
 .employee-select-all input {
   width: 16px;
   height: 16px;
-  accent-color: var(--ink, #201917);
+  accent-color: var(--primary);
 }
 
 .employee-permission-grid {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
@@ -16,10 +17,12 @@ export default function IndustryWorkspace({ salesOnly = false }) {
   const [orderItems, setOrderItems] = useState([]);
   const [invoiceCustomers, setInvoiceCustomers] = useState({});
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [pricingSaved, setPricingSaved] = useState(false);
 
   async function load() {
+    setLoading(true);
     try {
       const [response, pricingResponse] = await Promise.all([
         api.get(`/tenants/${tenantId}/industry`),
@@ -46,6 +49,8 @@ export default function IndustryWorkspace({ salesOnly = false }) {
       setError('');
     } catch (cause) {
       setError(cause.response?.data?.error?.message || cause.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -161,10 +166,10 @@ export default function IndustryWorkspace({ salesOnly = false }) {
           <label key={field.key}>
             {field.label}
             {field.type === 'select'
-              ? <select value={values[field.key] || ''} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}>
+              ? <Select loading={loading} value={values[field.key] || ''} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}>
                   <option value="">Select</option>
                   {field.options.map((option) => <option key={option}>{option}</option>)}
-                </select>
+                </Select>
               : field.type === 'boolean'
                 ? <input type="checkbox" checked={Boolean(values[field.key])} onChange={(event) => setValues({ ...values, [field.key]: event.target.checked })} />
                 : <input type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'} value={values[field.key] || ''} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} />}
@@ -196,9 +201,9 @@ export default function IndustryWorkspace({ salesOnly = false }) {
                 </label>
               ))}
               <label>Making charge mode
-                <select value={pricingConfig.makingChargeMode || 'fixed'} onChange={(event) => updatePricing('makingChargeMode', event.target.value)}>
+                <Select value={pricingConfig.makingChargeMode || 'fixed'} onChange={(event) => updatePricing('makingChargeMode', event.target.value)}>
                   <option value="fixed">Fixed amount</option><option value="percentage">Percentage of metal value</option>
-                </select>
+                </Select>
               </label>
             </>
           )}
@@ -277,13 +282,13 @@ export default function IndustryWorkspace({ salesOnly = false }) {
             <span>{restaurantOrders.filter((order) => !['served', 'cancelled'].includes(order.status)).length} active tickets</span>
           </div>
           <form className="restaurant-order-form" onSubmit={createRestaurantOrder}>
-            <label>Service<select value={orderForm.orderType} onChange={(event) => setOrderForm({ ...orderForm, orderType: event.target.value })}><option value="dine-in">Dine-in</option><option value="takeaway">Takeaway</option><option value="delivery">Delivery</option></select></label>
+            <label>Service<Select value={orderForm.orderType} onChange={(event) => setOrderForm({ ...orderForm, orderType: event.target.value })}><option value="dine-in">Dine-in</option><option value="takeaway">Takeaway</option><option value="delivery">Delivery</option></Select></label>
             {orderForm.orderType === 'dine-in' && <label>Table<input required maxLength="30" value={orderForm.tableNumber} onChange={(event) => setOrderForm({ ...orderForm, tableNumber: event.target.value })} /></label>}
-            <label>Customer (optional)<select value={orderForm.customerId} onChange={(event) => setOrderForm({ ...orderForm, customerId: event.target.value })}><option value="">Walk-in / choose later</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</select></label>
+            <label>Customer (optional)<Select loading={loading} value={orderForm.customerId} onChange={(event) => setOrderForm({ ...orderForm, customerId: event.target.value })}><option value="">Walk-in / choose later</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}</Select></label>
             <label>Order note<input maxLength="500" value={orderForm.notes} onChange={(event) => setOrderForm({ ...orderForm, notes: event.target.value })} /></label>
             <label>Discount (%)<input type="number" min="0" max="100" step="0.01" value={orderForm.discountPercent} onChange={(event) => setOrderForm({ ...orderForm, discountPercent: event.target.value })} /></label>
             <div className="restaurant-menu-line">
-              <select aria-label="Menu item" value={menuLine.productId} onChange={(event) => setMenuLine({ ...menuLine, productId: event.target.value })}><option value="">Menu item</option>{menuProducts.map((product) => <option value={product.id} key={product.id}>{product.name} · {Number(product.price).toFixed(2)}</option>)}</select>
+              <Select loading={loading} aria-label="Menu item" value={menuLine.productId} onChange={(event) => setMenuLine({ ...menuLine, productId: event.target.value })}><option value="">Menu item</option>{menuProducts.map((product) => <option value={product.id} key={product.id}>{product.name} · {Number(product.price).toFixed(2)}</option>)}</Select>
               <input aria-label="Quantity" type="number" min="0.01" step="0.01" value={menuLine.quantity} onChange={(event) => setMenuLine({ ...menuLine, quantity: event.target.value })} />
               <input aria-label="Item note" maxLength="300" placeholder="Item note" value={menuLine.notes} onChange={(event) => setMenuLine({ ...menuLine, notes: event.target.value })} />
               {(pricingConfig.variantAttributes || []).map((attribute) => <input key={attribute} aria-label={`Menu ${attribute}`} placeholder={attribute} value={menuLine.variant[attribute] || ''} onChange={(event) => setMenuLine({
@@ -308,9 +313,9 @@ export default function IndustryWorkspace({ salesOnly = false }) {
                   {['queued', 'preparing', 'ready'].includes(order.status) && <button type="button" className="secondary-button" onClick={() => updateOrderStatus(order.id, 'cancelled')}>Cancel</button>}
                   {order.status === 'served' && !order.invoiceId && (
                     <>
-                      <select aria-label={`Invoice customer for order ${order.id}`} value={invoiceCustomers[order.id] || order.customerId || ''} onChange={(event) => setInvoiceCustomers({ ...invoiceCustomers, [order.id]: event.target.value })}>
+                      <Select loading={loading} aria-label={`Invoice customer for order ${order.id}`} value={invoiceCustomers[order.id] || order.customerId || ''} onChange={(event) => setInvoiceCustomers({ ...invoiceCustomers, [order.id]: event.target.value })}>
                         <option value="">Choose customer to bill</option>{customers.map((customer) => <option value={customer.id} key={customer.id}>{customer.name}</option>)}
-                      </select>
+                      </Select>
                       <button type="button" onClick={() => createInvoiceDraft(order)}>Create invoice draft</button>
                     </>
                   )}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 import './CustomFieldsSettings.css';
@@ -140,7 +141,7 @@ export default function CustomFieldsSettings() {
   return (
     <main className="module-page custom-fields-settings">
       <p className="eyebrow">Business settings</p>
-      <h1>Custom Fields · {tenantId}</h1>
+      <h1>Custom Fields</h1>
       <p className="crm-intro">Create tenant-specific fields for existing records. Archiving a field never removes its saved values.</p>
       {error && <p className="setup-error" role="alert">{error}</p>}
       {success && <p className="custom-fields-success" role="status">{success}</p>}
@@ -152,14 +153,14 @@ export default function CustomFieldsSettings() {
             <input required minLength="2" maxLength="80" value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} />
           </label>
           <label>Module
-            <select value={form.module} onChange={(event) => setForm({ ...form, module: event.target.value })}>
+            <Select value={form.module} onChange={(event) => setForm({ ...form, module: event.target.value })}>
               {modules.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-            </select>
+            </Select>
           </label>
           <label>Field type
-            <select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
+            <Select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })}>
               {types.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
-            </select>
+            </Select>
           </label>
           <label>Placeholder
             <input maxLength="200" value={form.placeholder} onChange={(event) => setForm({ ...form, placeholder: event.target.value })} />
@@ -169,9 +170,9 @@ export default function CustomFieldsSettings() {
           </label>}
           {form.type === 'checkbox' ? (
             <label>Default value
-              <select value={form.defaultValue} onChange={(event) => setForm({ ...form, defaultValue: event.target.value })}>
+              <Select value={form.defaultValue} onChange={(event) => setForm({ ...form, defaultValue: event.target.value })}>
                 <option value="">No default</option><option value="true">Checked</option><option value="false">Unchecked</option>
-              </select>
+              </Select>
             </label>
           ) : (
             <label>Default value

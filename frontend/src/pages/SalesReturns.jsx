@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
@@ -101,11 +102,12 @@ export default function SalesReturns() {
   return (
     <main className="module-page sales-returns-page">
       <p className="eyebrow">Sales module</p>
-      <h1>Sales returns · {tenantId}</h1>
+      <h1>Sales returns</h1>
       <p className="returns-note">Posted returns restock items and reduce the invoice balance. Any excess becomes customer credit, which can be recorded as a refund here.</p>
 
       <form className="returns-form" onSubmit={submitReturn}>
-        <select
+        <Select
+          loading={loading}
           required
           value={form.invoiceId}
           onChange={(event) => setForm({ invoiceId: event.target.value, quantities: {} })}
@@ -117,7 +119,7 @@ export default function SalesReturns() {
               {invoice.reference || invoice.id} · balance {Number(invoice.balance ?? invoice.total ?? 0).toFixed(2)}
             </option>
           ))}
-        </select>
+        </Select>
 
         {selectedInvoice && (
           <div className="return-items">
@@ -176,13 +178,13 @@ export default function SalesReturns() {
                   value={refundForms[salesReturn.id]?.amount || ''}
                   onChange={(event) => updateRefundForm(salesReturn.id, 'amount', event.target.value)}
                 />
-                <select
+                <Select
                   aria-label={`Refund method for ${salesReturn.invoiceId}`}
                   value={refundForms[salesReturn.id]?.method || 'cash'}
                   onChange={(event) => updateRefundForm(salesReturn.id, 'method', event.target.value)}
                 >
                   <option value="cash">Cash</option><option value="card">Card</option><option value="bank">Bank</option><option value="upi">UPI</option><option value="other">Other</option>
-                </select>
+                </Select>
                 <input
                   aria-label={`Refund reference for ${salesReturn.invoiceId}`}
                   placeholder="Reference"

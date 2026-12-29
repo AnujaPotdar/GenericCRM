@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalBalanceDelta, normalizeAccountBalance } from '../src/modules/ledgerPosting.js';
-import { buildActivityReport, buildBalanceSheet, buildPayablesAging, buildReceivablesAging, buildTrialBalance } from '../src/modules/financialStatements.js';
+import { buildActivityReport, buildActivityReportByPeriod, buildBalanceSheet, buildPayablesAging, buildReceivablesAging, buildTrialBalance } from '../src/modules/financialStatements.js';
 
 test('balanced journal invariants are expressed by equal debit and credit totals', () => {
   const lines = [
@@ -102,6 +102,36 @@ test('activity report nets sales returns and excludes unposted transactions', ()
     uncostedSalesCount: 1
   });
   assert.deepEqual(report.expenseBreakdown, [{ category: 'Travel', amount: 30 }]);
+});
+
+test('activity reports group transactions by day, month, or year', () => {
+  const invoices = [
+    { status: 'posted', postedAt: '2026-01-03T10:00:00.000Z', subtotal: 100, costOfGoodsSold: 40 },
+    { status: 'posted', postedAt: '2026-02-04T10:00:00.000Z', subtotal: 200, costOfGoodsSold: 80 },
+    { status: 'posted', postedAt: null, subtotal: 900, costOfGoodsSold: 300 }
+  ];
+  const returns = [
+    { status: 'posted', createdAt: '2026-01-03T12:00:00.000Z', netAmount: 10 }
+  ];
+  const expenses = [
+    { status: 'posted', createdAt: '2026-02-04T14:00:00.000Z', amount: 25 }
+  ];
+
+  assert.deepEqual(
+    buildActivityReportByPeriod(invoices, returns, expenses, 'day')
+      .map(({ period, incomeStatement }) => [period, incomeStatement.netIncome]),
+    [['2026-01-03', 50], ['2026-02-04', 95]]
+  );
+  assert.deepEqual(
+    buildActivityReportByPeriod(invoices, returns, expenses, 'month')
+      .map(({ period, incomeStatement }) => [period, incomeStatement.sales]),
+    [['2026-01', 100], ['2026-02', 200]]
+  );
+  assert.deepEqual(
+    buildActivityReportByPeriod(invoices, returns, expenses, 'year')
+      .map(({ period, incomeStatement }) => [period, incomeStatement.sales]),
+    [['2026', 300]]
+  );
 });
 
 test('receivables aging uses remaining balances, excludes drafts and assigns overdue buckets', () => {

@@ -98,6 +98,50 @@ export function buildActivityReport(invoices, returns, expenses) {
   };
 }
 
+function dateForActivityPeriod(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const date = value && typeof value.toDate === 'function'
+    ? value.toDate()
+    : value instanceof Date
+      ? value
+      : value && typeof value.seconds === 'number'
+        ? new Date(value.seconds * 1000)
+        : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function activityPeriodKey(value, groupBy) {
+  const date = dateForActivityPeriod(value);
+  if (!date) return null;
+  const day = date.toISOString().slice(0, 10);
+  if (groupBy === 'day') return day;
+  if (groupBy === 'month') return day.slice(0, 7);
+  return day.slice(0, 4);
+}
+
+export function buildActivityReportByPeriod(invoices, returns, expenses, groupBy) {
+  const periods = new Map();
+  const addRecords = (records, field, target) => {
+    for (const record of records) {
+      const period = activityPeriodKey(record[field], groupBy);
+      if (!period) continue;
+      if (!periods.has(period)) periods.set(period, { invoices: [], returns: [], expenses: [] });
+      periods.get(period)[target].push(record);
+    }
+  };
+
+  addRecords(invoices, 'postedAt', 'invoices');
+  addRecords(returns, 'createdAt', 'returns');
+  addRecords(expenses, 'createdAt', 'expenses');
+
+  return [...periods.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([period, records]) => ({
+      period,
+      ...buildActivityReport(records.invoices, records.returns, records.expenses)
+    }));
+}
+
 export function buildReceivablesAging(invoices, asOf) {
   const bucketDefinitions = [
     { key: 'current', label: 'Current' },

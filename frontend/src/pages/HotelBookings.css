@@ -5,9 +5,9 @@
 
 .hotel-booking-card {
   padding: 22px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--card-background, #fff);
+  background: var(--surface);
 }
 
 .hotel-booking-card h2 {
@@ -44,8 +44,8 @@
 }
 
 .hotel-bookings-page .hotel-primary-action {
-  border: 1px solid var(--brand-primary, #0f483c);
-  background: var(--brand-primary, #0f483c);
+  border: 1px solid var(--brand-primary, var(--primary));
+  background: var(--brand-primary, var(--primary));
   color: #fff;
 }
 
@@ -61,18 +61,18 @@
 
 .hotel-bookings-page .hotel-secondary-action {
   flex: 0 0 auto;
-  border: 1px solid var(--brand-primary, #0f483c);
-  background: #fff;
-  color: var(--brand-primary, #0f483c);
+  border: 1px solid var(--brand-primary, var(--primary));
+  background: var(--surface);
+  color: var(--brand-primary, var(--primary));
 }
 
 .hotel-bookings-page .hotel-secondary-action:hover {
-  background: color-mix(in srgb, var(--brand-primary, #0f483c) 8%, white);
+  background: color-mix(in srgb, var(--brand-primary, var(--primary)) 8%, var(--surface));
 }
 
 .hotel-bookings-page .hotel-primary-action:focus-visible,
 .hotel-bookings-page .hotel-secondary-action:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--brand-primary, #0f483c) 35%, transparent);
+  outline: 3px solid color-mix(in srgb, var(--brand-primary, var(--primary)) 35%, transparent);
   outline-offset: 2px;
 }
 
@@ -115,7 +115,7 @@
   margin: 8px 8px 0 0;
   padding: 6px 10px;
   border-radius: 20px;
-  background: var(--muted-background, #f3f4f6);
+  background: var(--surface-2);
 }
 
 .hotel-room-list,
@@ -132,8 +132,9 @@
   gap: 16px;
   align-items: center;
   padding: 14px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border);
   border-radius: 10px;
+  background: var(--surface);
 }
 
 .hotel-room-list article div,
@@ -144,7 +145,7 @@
 
 .hotel-room-list small,
 .hotel-booking-list small {
-  color: var(--muted-foreground, #6b7280);
+  color: var(--text-muted);
 }
 
 .hotel-service-picker {

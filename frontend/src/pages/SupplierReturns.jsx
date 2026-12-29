@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
@@ -67,11 +68,12 @@ export default function SupplierReturns() {
   return (
     <main className="module-page supplier-returns-page">
       <p className="eyebrow">Purchases module</p>
-      <h1>Supplier returns · {tenantId}</h1>
+      <h1>Supplier returns</h1>
       <p className="returns-note">Posting a supplier return decreases on-hand stock and adds the return value to that supplier’s credit balance.</p>
 
       <form className="returns-form" onSubmit={submitReturn}>
-        <select
+        <Select
+          loading={loading}
           required
           value={form.purchaseId}
           onChange={(event) => setForm({ purchaseId: event.target.value, quantities: {} })}
@@ -83,7 +85,7 @@ export default function SupplierReturns() {
               {purchase.reference || purchase.id} · {purchase.supplierName || purchase.supplierId}
             </option>
           ))}
-        </select>
+        </Select>
 
         {selectedPurchase && (
           <div className="return-items">

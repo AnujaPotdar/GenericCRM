@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../auth/AuthContext';
@@ -592,14 +593,14 @@ export default function PlatformAdmin() {
                 <label>Workspace ID<input required pattern="[a-z0-9][a-z0-9\-]{2,127}" placeholder="e.g. sharma-jewellery" value={form.tenantId} onChange={(event) => setForm({ ...form, tenantId: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} /></label>
                 <label>Client owner email<input required type="email" value={form.ownerEmail} onChange={(event) => setForm({ ...form, ownerEmail: event.target.value })} /></label>
                 <label>Business category
-                  <select value={form.categoryId} onChange={(event) => changeBusinessCategory(event.target.value)}>
+                  <Select loading={loading} value={form.categoryId} onChange={(event) => changeBusinessCategory(event.target.value)}>
                     {categories.map((category) => <option value={category.id} key={category.id}>{category.label}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label>Plan
-                  <select value={form.planId} onChange={(event) => setForm({ ...form, planId: event.target.value })}>
+                  <Select loading={loading} value={form.planId} onChange={(event) => setForm({ ...form, planId: event.target.value })}>
                     {plans.map((plan) => <option value={plan.id} key={plan.id}>{plan.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
                 <label>Currency<input required maxLength="12" value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} /></label>
                 <label>Phone<input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../services/api';
 import ModuleReport from './ModuleReport';
@@ -10,11 +11,22 @@ function localDateString(date) {
 
 function initialRange() {
   const to = localDateString(new Date());
-  return { from: `${to.slice(0, 7)}-01`, to };
+  return { from: `${to.slice(0, 7)}-01`, to, groupBy: 'month' };
 }
 
 function escapeCsv(value) {
   return `"${String(value ?? '').replace(/"/g, '""')}"`;
+}
+
+function periodLabel(value, groupBy) {
+  if (groupBy === 'year') return value;
+  const date = new Date(`${value}${groupBy === 'month' ? '-01' : ''}T00:00:00.000Z`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString(undefined, {
+      ...(groupBy === 'month' ? { month: 'long', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }),
+      timeZone: 'UTC'
+    });
 }
 
 function FinancialOverview({ tenantId }) {
@@ -29,7 +41,9 @@ function FinancialOverview({ tenantId }) {
     setLoading(true);
     try {
       const [activityResponse, agingResponse, payablesResponse] = await Promise.all([
-        api.get(`/tenants/${tenantId}/reports/activity`, { params: range }),
+        api.get(`/tenants/${tenantId}/reports/activity`, {
+          params: { from: range.from, to: range.to, groupBy: range.groupBy }
+        }),
         api.get(`/tenants/${tenantId}/reports/receivables-aging`, { params: { asOf: range.to } }),
         api.get(`/tenants/${tenantId}/reports/payables-aging`, { params: { asOf: range.to } })
       ]);
@@ -66,6 +80,16 @@ function FinancialOverview({ tenantId }) {
       ['Expenses', report.incomeStatement.expenses],
       ['Net income', report.incomeStatement.netIncome],
       ['Uncosted posted invoices', report.incomeStatement.uncostedSalesCount],
+      [],
+      [`Activity by ${report.groupBy || dateRange.groupBy}`, 'Sales', 'Returns', 'COGS', 'Expenses', 'Net income'],
+      ...(report.periodBreakdown || []).map(({ period, incomeStatement }) => [
+        periodLabel(period, report.groupBy || dateRange.groupBy),
+        incomeStatement.sales,
+        incomeStatement.salesReturns,
+        incomeStatement.costOfGoodsSold,
+        incomeStatement.expenses,
+        incomeStatement.netIncome
+      ]),
       [],
       ['Accounts receivable aging', `As of ${agingReport?.asOf || report.range.to}`],
       ['Aging bucket', 'Open balance', 'Invoices'],
@@ -128,12 +152,19 @@ function FinancialOverview({ tenantId }) {
   return (
     <main className="module-page reports-page">
       <p className="eyebrow">Business intelligence</p>
-      <h1>Reports · {tenantId}</h1>
+      <h1>Reports</h1>
       <p className="crm-intro">Review sales, returns, cost of goods sold and expenses for a selected period.</p>
 
       <form className="report-filter print-hide" onSubmit={submit}>
         <label>From<input required type="date" value={dateRange.from} onChange={(event) => setDateRange({ ...dateRange, from: event.target.value })} /></label>
         <label>To<input required type="date" value={dateRange.to} onChange={(event) => setDateRange({ ...dateRange, to: event.target.value })} /></label>
+        <label>Group by
+          <Select value={dateRange.groupBy} onChange={(event) => setDateRange({ ...dateRange, groupBy: event.target.value })}>
+            <option value="day">Day</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </Select>
+        </label>
         <button disabled={loading}>{loading ? 'Loading…' : 'Run report'}</button>
         <button type="button" className="secondary-button" disabled={!report || loading} onClick={exportCsv}>Export CSV</button>
         <button type="button" className="secondary-button" disabled={!report || loading} onClick={printReport}>Print / Save PDF</button>
@@ -155,6 +186,39 @@ function FinancialOverview({ tenantId }) {
                 <strong>{Number(amount || 0).toFixed(2)}</strong>
               </div>
             ))}
+          </section>
+          <section className="module-report-table report-period-breakdown">
+            <h2>Income statement by {report.groupBy || dateRange.groupBy}</h2>
+            {(report.periodBreakdown || []).length === 0 ? (
+              <p className="empty-state">No posted activity in this date range.</p>
+            ) : (
+              <div className="module-report-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{(report.groupBy || dateRange.groupBy).charAt(0).toUpperCase() + (report.groupBy || dateRange.groupBy).slice(1)}</th>
+                      <th>Sales</th>
+                      <th>Returns</th>
+                      <th>Cost of goods sold</th>
+                      <th>Expenses</th>
+                      <th>Net income</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.periodBreakdown.map(({ period, incomeStatement }) => (
+                      <tr key={period}>
+                        <td>{periodLabel(period, report.groupBy || dateRange.groupBy)}</td>
+                        <td>{Number(incomeStatement.sales).toFixed(2)}</td>
+                        <td>{Number(incomeStatement.salesReturns).toFixed(2)}</td>
+                        <td>{Number(incomeStatement.costOfGoodsSold).toFixed(2)}</td>
+                        <td>{Number(incomeStatement.expenses).toFixed(2)}</td>
+                        <td>{Number(incomeStatement.netIncome).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
           <section className="report-expenses receivables-report">
             <h2>Accounts receivable aging</h2>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../components/Select.jsx';
 import { useParams } from 'react-router-dom';
 import { api } from '../services/api';
 
@@ -87,25 +88,25 @@ export default function TaxSettings() {
   return (
     <main className="module-page tax-settings-page">
       <p className="eyebrow">Billing configuration</p>
-      <h1>Tax settings · {tenantId}</h1>
+      <h1>Tax settings</h1>
       <p className="crm-intro">Configure general sales tax rates for invoices. Confirm your local tax requirements with a qualified tax professional.</p>
       {loading && <p className="customer-loading">Loading tax settings…</p>}
       {error && <p className="setup-error" role="alert">{error}</p>}
 
       <form className="tax-settings-form" onSubmit={save}>
         <label>Price mode
-          <select value={settings.mode} onChange={(event) => setSettings({ ...settings, mode: event.target.value })} disabled={!canManage}>
+          <Select value={settings.mode} onChange={(event) => setSettings({ ...settings, mode: event.target.value })} disabled={!canManage}>
             <option value="exclusive">Tax added to entered prices (exclusive)</option>
             <option value="inclusive">Tax included in entered prices (inclusive)</option>
-          </select>
+          </Select>
         </label>
         <label>Default invoice rate
-          <select value={settings.defaultRateId} onChange={(event) => setSettings({ ...settings, defaultRateId: event.target.value })} disabled={!canManage}>
+          <Select loading={loading} value={settings.defaultRateId} onChange={(event) => setSettings({ ...settings, defaultRateId: event.target.value })} disabled={!canManage}>
             <option value="">No default tax</option>
             {settings.rates.filter((rate) => rate.active).map((rate) => (
               <option value={rate.id} key={rate.id}>{rate.name} · {Number(rate.rate).toFixed(2)}%</option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <section className="tax-rate-list">

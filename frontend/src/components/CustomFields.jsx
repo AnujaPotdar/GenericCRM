@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from './Select.jsx';
 import { api } from '../services/api';
 import './CustomFields.css';
 
@@ -68,14 +69,14 @@ export function CustomFieldInputs({ fields, values = {}, onChange, disabled = fa
           control = <textarea {...common} rows="3" />;
         } else if (field.type === 'dropdown' || field.type === 'multiselect') {
           control = (
-            <select
+            <Select
               {...common}
               multiple={field.type === 'multiselect'}
               value={field.type === 'multiselect' ? value : value}
             >
               {field.type === 'dropdown' && <option value="">Select {field.label}</option>}
               {(field.options || []).map((option) => <option value={option} key={option}>{option}</option>)}
-            </select>
+            </Select>
           );
         } else if (field.type === 'checkbox') {
           control = <input {...common} type="checkbox" checked={Boolean(value)} />;
